@@ -1,0 +1,55 @@
+// Scene configuration: everything that depends on the specific capture lives here.
+// Units are scene units (this capture is roughly metric).
+// Use debug mode (?debug in the URL) to fly around, show colliders (C) and log positions (P).
+
+export const CONFIG = {
+    sceneUrl: 'assets/scene.sog',
+    sceneFilename: 'scene.sog',
+    collisionUrl: 'assets/collision.json',
+
+    // 3DGS captures usually come in upside down (COLMAP convention), so flip them.
+    sceneEuler: [0, 0, 180],
+
+    // Player
+    eyeHeight: 1.65,        // camera height above the feet
+    bodyHeight: 1.8,
+    radius: 0.25,           // player collision radius
+    stepHeight: 0.3,        // max ledge the player can step up
+    walkSpeed: 1.4,         // m/s, normal walking pace
+    runSpeed: 2.8,          // with Shift
+    gravity: 9.81,
+    mouseSensitivity: 0.12, // degrees per pixel
+
+    // Start in the inner courtyard, facing the planter tree and the passage.
+    spawn: { position: [-4.5, 0, -3.5], yaw: 120, pitch: 0 },
+
+    // Walkable surfaces. The player stands on the highest top surface beneath them.
+    // Anywhere with no floor underneath is not walkable (keeps users inside accessible areas).
+    floors: [
+        // { min: [x, y, z], max: [x, y, z] }
+    ],
+
+    // Solid obstacles: walls, pillars, benches, etc.
+    walls: [
+        // { min: [x, y, z], max: [x, y, z] }
+    ],
+
+    hotspots: [
+        {
+            id: 'courtyard',
+            // Above the planter tree in the middle of the inner courtyard.
+            position: [-9.6, 2.0, -4.2],
+            title: 'A Courtyard Through History',
+            image: 'assets/hotspot2.png',
+            text: 'Step into the history of Old Riga. Konventa Sēta is a unique architectural complex with roots dating back to the 13th century. Its historic buildings, charming passageways and intimate courtyard preserve the atmosphere of medieval Riga.'
+        },
+        {
+            id: 'centuries',
+            // Beside the historic white double door.
+            position: [0, 2.2, -2.5],
+            title: 'A Place Through the Centuries',
+            image: 'assets/hotspot1.png',
+            text: 'Konventa Sēta has witnessed centuries of Riga’s history. Originally home to the Livonian Brothers of the Sword in the 13th century, the complex later became the Convent of the Holy Spirit, which provided shelter for those in need. Over time, it evolved into a distinctive ensemble of historic buildings, courtyards and narrow passages, preserving a unique part of Riga’s medieval urban heritage.'
+        }
+    ]
+};

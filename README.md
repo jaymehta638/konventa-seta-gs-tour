@@ -1,0 +1,62 @@
+# Konventa Sēta – Interactive Gaussian Splat Tour
+
+A browser-based, first-person walkthrough of a Gaussian Splatting capture of Konventa Sēta (Old Riga).
+Runs in any modern desktop browser. No plugins, no Unity, no install.
+
+## Run locally
+
+Requires Node.js 18+.
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+npm run build      # production build in dist/
+npm run preview    # serve the production build
+```
+
+## Controls
+
+| Input | Action |
+|---|---|
+| W A S D / arrow keys | Walk |
+| Mouse | Look around (pointer lock) |
+| Shift | Walk faster |
+| Aim + click, or click a marker | Open hotspot info |
+| Esc | Close panel / release mouse |
+| M | Performance panel (copy results as JSON) |
+
+URL options: `?debug` (fly mode `F`, walkable-area outline `C`, log position `P`), `?dpr=2` (render resolution cap, default 1.5), `?webgpu` (try WebGPU, falls back to WebGL2).
+
+## Project structure
+
+```
+index.html              UI shell: loading screen, start screen, info panel, metrics panel
+src/main.js             App setup, scene loading with progress, input/UI state, metrics wiring
+src/controller.js       First-person controller: walking, gravity, collision against the walkable grid
+src/hotspots.js         3D-anchored hotspot markers and aim-to-click
+src/metrics.js          Load timing, FPS while navigating, memory
+src/config.js           Scene-specific settings: spawn, speeds, hotspots
+tools/gen-collision.mjs Generates the walkable collision grid from the PLY capture
+public/assets/          scene.sog, collision.json, hotspot images
+```
+
+## How collision works
+
+Gaussian splats have no surfaces, so `tools/gen-collision.mjs` builds a collision proxy from the capture itself:
+
+1. Splats are binned into 20 cm cells on the ground plane.
+2. Each cell's floor height is the densest thin slab among its lowest splats.
+3. A cell is blocked if there's a dense cluster of splats at body height (walls, doors, planters, trees).
+4. Areas where the capture is blurry (median splat size above 2 cm) are excluded, so users stay where the scene looks good.
+5. Only cells reachable from the spawn point by steps of 30 cm or less are kept.
+
+The controller treats blocked cells as solid boxes (player radius 25 cm), applies gravity, and snaps to the floor height. There's no physics engine dependency.
+
+```bash
+node tools/gen-collision.mjs <scene.ply> public/assets/collision.json <spawnX> <spawnZ>
+```
+
+## Deploy
+
+`npm run build`, then upload `dist/` to any static host (Netlify, Vercel, GitHub Pages, S3/CloudFront).
+Make sure the host serves `.sog` as a binary file and enables gzip/brotli for `.js` and `.json`.

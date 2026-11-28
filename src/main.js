@@ -1,0 +1,294 @@
+import * as pc from 'playcanvas';
+import { CONFIG } from './config.js';
+import { FirstPersonController } from './controller.js';
+import { Hotspots } from './hotspots.js';
+import { Metrics } from './metrics.js';
+
+const metrics = new Metrics();
+const params = new URLSearchParams(location.search);
+const DEBUG = params.has('debug');
+
+const $ = (id) => document.getElementById(id);
+const ui = {
+    loading: $('loading'), bar: $('progress-bar'), status: $('loading-status'),
+    start: $('start'), startBtn: $('start-btn'), paused: $('paused'),
+    crosshair: $('crosshair'), help: $('help'),
+    panel: $('panel'), panelImg: $('panel-img'), panelTitle: $('panel-title'), panelText: $('panel-text'), panelClose: $('panel-close'),
+    metrics: $('metrics'), metricsBody: $('metrics-body'), metricsCopy: $('metrics-copy'),
+    debug: $('debug')
+};
+
+// ---------- App ----------
+const canvas = $('app');
+// AppBase with only the systems we need (camera + gaussian splats) instead of pc.Application,
+// so the bundler can drop the rest of the engine (physics, sound, animation, UI...).
+const device = await pc.createGraphicsDevice(canvas, {
+    deviceTypes: params.has('webgpu') ? ['webgpu', 'webgl2'] : ['webgl2'],
+    antialias: false,
+    alpha: false,
+    powerPreference: 'high-performance'
+});
+// Cap the pixel ratio: splat rendering cost scales with pixel count, and 4K-class
+// framebuffers on high-DPI laptops cost a lot of FPS for little visible gain.
+device.maxPixelRatio = Math.min(window.devicePixelRatio, Number(params.get('dpr')) || 1.5);
+const appOptions = new pc.AppOptions();
+appOptions.graphicsDevice = device;
+appOptions.mouse = new pc.Mouse(canvas);
+appOptions.keyboard = new pc.Keyboard(window);
+appOptions.componentSystems = [pc.CameraComponentSystem, pc.GSplatComponentSystem];
+appOptions.resourceHandlers = [pc.TextureHandler, pc.GSplatHandler]; // SOG stores its data as WebP textures
+const app = new pc.AppBase(canvas);
+app.init(appOptions);
+app.setCanvasFillMode(pc.FILLMODE_FILL_WINDOW);
+app.setCanvasResolution(pc.RESOLUTION_AUTO);
+window.addEventListener('resize', () => app.resizeCanvas());
+app.start();
+
+const camera = new pc.Entity('camera');
+camera.addComponent('camera', {
+    clearColor: new pc.Color(0.06, 0.06, 0.07),
+    fov: 70,
+    nearClip: 0.05,
+    farClip: 300
+});
+app.root.addChild(camera);
+
+// Collision grid generated from the capture (tools/gen-collision.mjs). Small file, loaded first.
+const grid = await fetch(CONFIG.collisionUrl).then((r) => (r.ok ? r.json() : null)).then(decodeGrid).catch(() => null);
+if (!grid) console.warn('Collision grid not found, using flat ground');
+
+// Heights are stored as base64 int8 in centimetres (-128 = blocked) to keep the file small.
+function decodeGrid(g) {
+    if (!g || Array.isArray(g.heights)) return g;
+    const bytes = Uint8Array.from(atob(g.heightsB64), (c) => c.charCodeAt(0));
+    const heights = new Array(bytes.length);
+    for (let i = 0; i < bytes.length; i++) {
+        const v = bytes[i] > 127 ? bytes[i] - 256 : bytes[i];
+        heights[i] = v === -128 ? null : v / 100;
+    }
+    return { ...g, heights };
+}
+const controller = new FirstPersonController(app, camera, CONFIG, grid);
+const hotspots = new Hotspots(camera, CONFIG.hotspots, { container: $('hotspots'), onOpen: openPanel });
+hotspots.setVisible(false);
+
+try {
+    const dev = app.graphicsDevice;
+    metrics.set('gpu', `${dev.unmaskedRenderer || dev.renderer || '?'} (${dev.deviceType})`);
+} catch { /* not critical */ }
+
+// ---------- Loading ----------
+// Download with fetch so we can show real byte progress, then hand the data to PlayCanvas.
+async function download(url, onProgress) {
+    metrics.mark('downloadStart');
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`HTTP ${res.status} loading ${url}`);
+    const total = Number(res.headers.get('content-length')) || 0;
+    const reader = res.body.getReader();
+    const chunks = [];
+    let received = 0;
+    for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        chunks.push(value);
+        received += value.length;
+        onProgress(received, total);
+    }
+    metrics.mark('downloadEnd');
+    metrics.set('downloadBytes', received);
+    return new Blob(chunks);
+}
+
+function setProgress(fraction, text) {
+    ui.bar.style.width = `${Math.round(fraction * 100)}%`;
+    ui.status.textContent = text;
+}
+
+async function loadScene() {
+    const mb = (b) => (b / 1048576).toFixed(1);
+    const blob = await download(CONFIG.sceneUrl, (got, total) => {
+        const f = total ? got / total : 0;
+        setProgress(f * 0.9, total ? `Downloading scene… ${mb(got)} / ${mb(total)} MB` : `Downloading scene… ${mb(got)} MB`);
+    });
+
+    setProgress(0.92, 'Preparing scene…');
+    const blobUrl = URL.createObjectURL(blob);
+    const asset = new pc.Asset('scene', 'gsplat', { url: blobUrl, filename: CONFIG.sceneFilename });
+    app.assets.add(asset);
+
+    await new Promise((resolve, reject) => {
+        asset.once('load', resolve);
+        asset.once('error', reject);
+        app.assets.load(asset);
+    });
+    URL.revokeObjectURL(blobUrl);
+    metrics.mark('sceneDecoded');
+
+    const splat = new pc.Entity('scene');
+    splat.addComponent('gsplat', { asset });
+    splat.setLocalEulerAngles(...CONFIG.sceneEuler);
+    app.root.addChild(splat);
+
+    const data = asset.resource?.gsplatData;
+    if (data?.numSplats) metrics.set('splatCount', data.numSplats);
+
+    // Wait for a couple of rendered frames so the splats have been sorted and drawn.
+    await waitFrames(3);
+    metrics.mark('firstImage');
+    setProgress(1, 'Ready');
+    metrics.set('resolution', `${canvas.width}×${canvas.height}`);
+}
+
+function waitFrames(n) {
+    return new Promise((resolve) => {
+        let count = 0;
+        const tick = () => { if (++count >= n) { app.off('frameend', tick); resolve(); } };
+        app.on('frameend', tick);
+    });
+}
+
+// ---------- Input & UI state ----------
+let started = false;
+let panelOpen = false;
+
+function locked() { return document.pointerLockElement === canvas; }
+
+function refreshState() {
+    controller.enabled = started && locked() && !panelOpen;
+    ui.paused.hidden = !started || locked() || panelOpen;
+    ui.crosshair.hidden = !controller.enabled;
+    document.body.classList.toggle('walking', controller.enabled);
+}
+
+function requestLock() {
+    const p = canvas.requestPointerLock?.();
+    if (p?.catch) p.catch(() => {});
+}
+
+document.addEventListener('pointerlockchange', refreshState);
+document.addEventListener('mousemove', (e) => {
+    if (locked()) controller.onMouseMove(e.movementX, e.movementY);
+});
+
+canvas.addEventListener('click', () => {
+    if (!started || panelOpen) return;
+    if (locked()) hotspots.activateAimed();
+    else requestLock();
+});
+ui.paused.addEventListener('click', () => requestLock());
+
+ui.startBtn.addEventListener('click', () => {
+    started = true;
+    ui.start.hidden = true;
+    ui.help.hidden = false;
+    hotspots.setVisible(true);
+    requestLock();
+    refreshState();
+    setTimeout(() => ui.help.classList.add('faded'), 6000);
+});
+
+function openPanel(h) {
+    panelOpen = true;
+    ui.panelImg.src = h.image;
+    ui.panelImg.alt = h.title;
+    ui.panelTitle.textContent = h.title;
+    ui.panelText.textContent = h.text;
+    ui.panel.hidden = false;
+    if (locked()) document.exitPointerLock();
+    refreshState();
+    ui.panelClose.focus();
+}
+
+function closePanel() {
+    if (!panelOpen) return;
+    panelOpen = false;
+    ui.panel.hidden = true;
+    requestLock();  // the close click is a user gesture, so we can re-lock straight away
+    refreshState();
+}
+ui.panelClose.addEventListener('click', closePanel);
+ui.panel.addEventListener('click', (e) => { if (e.target === ui.panel) closePanel(); });
+
+window.addEventListener('keydown', (e) => {
+    if (e.code === 'Escape' && panelOpen) closePanel();
+    if (e.code === 'KeyM') toggleMetrics();
+    if (!DEBUG) return;
+    if (e.code === 'KeyF') { controller.fly = !controller.fly; }
+    if (e.code === 'KeyC') { showColliders = !showColliders; }
+    if (e.code === 'KeyP') logPosition();
+});
+
+// ---------- Metrics panel ----------
+function toggleMetrics() {
+    ui.metrics.hidden = !ui.metrics.hidden;
+    renderMetrics();
+}
+function renderMetrics() {
+    if (ui.metrics.hidden) return;
+    const r = metrics.report();
+    ui.metricsBody.textContent = Object.entries(r)
+        .filter(([k]) => k !== 'userAgent')
+        .map(([k, v]) => `${k}: ${v}`)
+        .join('\n');
+}
+ui.metricsCopy.addEventListener('click', async () => {
+    const json = JSON.stringify(metrics.report(), null, 2);
+    console.log(json);
+    try { await navigator.clipboard.writeText(json); ui.metricsCopy.textContent = 'Copied'; } catch { ui.metricsCopy.textContent = 'See console'; }
+    setTimeout(() => (ui.metricsCopy.textContent = 'Copy results'), 1500);
+});
+setInterval(renderMetrics, 500);
+
+// ---------- Debug helpers ----------
+let showColliders = false;
+function logPosition() {
+    const f = controller.feet;
+    const out = {
+        feet: [+f.x.toFixed(2), +f.y.toFixed(2), +f.z.toFixed(2)],
+        yaw: +controller.yaw.toFixed(1),
+        pitch: +controller.pitch.toFixed(1),
+        lookingAt: lookPoint(3)
+    };
+    console.log(JSON.stringify(out));
+    navigator.clipboard?.writeText(JSON.stringify(out)).catch(() => {});
+}
+function lookPoint(dist) {
+    const p = camera.getPosition().clone().add(camera.forward.clone().mulScalar(dist));
+    return [+p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2)];
+}
+if (DEBUG) {
+    ui.debug.hidden = false;
+    controller.fly = true;
+}
+
+// ---------- Frame loop ----------
+app.on('update', (dt) => {
+    controller.moving = false;
+    controller.update(dt);
+    hotspots.update();
+    metrics.frame(dt, controller.enabled && controller.moving);
+    if (DEBUG) {
+        if (showColliders) controller.drawDebug();
+        const f = controller.feet;
+        ui.debug.textContent = `DEBUG  fly:${controller.fly ? 'on' : 'off'} (F)  colliders (C)  log pos (P)\n` +
+            `feet ${f.x.toFixed(2)}, ${f.y.toFixed(2)}, ${f.z.toFixed(2)}  yaw ${controller.yaw.toFixed(0)}  pitch ${controller.pitch.toFixed(0)}`;
+    }
+});
+
+// ---------- Go ----------
+loadScene()
+    .then(() => {
+        ui.loading.classList.add('done');
+        setTimeout(() => (ui.loading.hidden = true), 400);
+        ui.start.hidden = false;
+        metrics.mark('interactive');
+        refreshState();
+    })
+    .catch((err) => {
+        console.error(err);
+        ui.status.textContent = `Could not load the scene: ${err.message}`;
+        ui.loading.classList.add('error');
+    });
+
+// Expose for debugging in the console.
+window.__app = { app, controller, metrics, CONFIG };

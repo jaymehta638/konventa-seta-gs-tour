@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Konventa Sēta – Interactive Gaussian Splat Tour</title>
+    <link rel="preload" href="assets/scene.sog" as="fetch" crossorigin>
+    <link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+    <canvas id="app"></canvas>
+    <div id="hotspots"></div>
+    <div id="crosshair" hidden></div>
+
+    <div id="loading">
+        <div class="loading-card">
+            <h1>Konventa Sēta</h1>
+            <p class="sub">Old Riga · Interactive 3D tour</p>
+            <div class="progress"><div id="progress-bar"></div></div>
+            <p id="loading-status">Starting…</p>
+        </div>
+    </div>
+
+    <div id="start" hidden>
+        <div class="start-card">
+            <h2>Ready to explore</h2>
+            <ul class="controls">
+                <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk</li>
+                <li><span class="mouse">Mouse</span> look around</li>
+                <li><kbd>Shift</kbd> walk faster</li>
+                <li>Aim at a <span class="dot-sample"></span> and click for info</li>
+                <li><kbd>Esc</kbd> release the mouse</li>
+            </ul>
+            <button id="start-btn">Start exploring</button>
+        </div>
+    </div>
+
+    <div id="paused" hidden>
+        <div class="paused-card">Click the scene to continue walking</div>
+    </div>
+
+    <div id="help" hidden>WASD to walk · Mouse to look · Click a marker for info · Esc to release mouse · M for stats</div>
+
+    <div id="panel" hidden role="dialog" aria-modal="true" aria-labelledby="panel-title">
+        <article class="panel-card">
+            <button id="panel-close" aria-label="Close">×</button>
+            <img id="panel-img" alt="">
+            <div class="panel-content">
+                <h2 id="panel-title"></h2>
+                <p id="panel-text"></p>
+            </div>
+        </article>
+    </div>
+
+    <aside id="metrics" hidden>
+        <div class="metrics-head"><strong>Performance</strong><button id="metrics-copy">Copy results</button></div>
+        <pre id="metrics-body"></pre>
+    </aside>
+
+    <pre id="debug" hidden></pre>
+
+    <script type="module" src="./src/main.js"></script>
+</body>
+</html>
