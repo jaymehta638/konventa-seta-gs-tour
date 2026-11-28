@@ -29,7 +29,7 @@ SOG stores positions, colours and spherical harmonics as quantized WebP textures
 ### Loading
 - The scene download starts from the HTML `<head>` (preload), before any JavaScript runs.
 - The download is streamed, with a real progress bar (MB received / total).
-- The collision grid is 17 KB gzipped and loads in parallel.
+- The collision grid is 20 KB gzipped and loads in parallel.
 - The JS bundle includes only the engine parts used (camera and splat rendering): **404 KB gzipped**, against 554 KB for the full engine.
 - Hotspot images load only when a panel opens.
 - The user can start walking as soon as the first frame has rendered.
@@ -43,10 +43,10 @@ SOG stores positions, colours and spherical harmonics as quantized WebP textures
 Splats have no surfaces, so a walkable height map is generated from the capture:
 - 20 cm cells; floor height is taken from the densest low splats.
 - A cell is blocked where splats are dense at body height (walls, doors, planters).
-- Blurry edge areas of the capture are excluded.
+- Blurry edge areas of the capture are excluded, and small gaps in the floor estimate are filled.
 - Only areas reachable from the start point are kept.
 
-The result is about 819 m² of walkable area. Eye height is 1.65 m, walking speed 1.4 m/s (Shift: 2.8 m/s), gravity 9.81 m/s², and steps up to 30 cm can be climbed.
+The result is about 960 m² of walkable courtyards and passages. Eye height is 1.65 m, walking speed 1.4 m/s (Shift: 2.8 m/s), gravity 9.81 m/s², and steps up to 30 cm can be climbed.
 
 ## 3. Performance results
 

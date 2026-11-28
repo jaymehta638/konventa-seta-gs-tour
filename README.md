@@ -47,8 +47,9 @@ Gaussian splats have no surfaces, so `tools/gen-collision.mjs` builds a collisio
 1. Splats are binned into 20 cm cells on the ground plane.
 2. Each cell's floor height is the densest thin slab among its lowest splats.
 3. A cell is blocked if there's a dense cluster of splats at body height (walls, doors, planters, trees).
-4. Areas where the capture is blurry (median splat size above 2 cm) are excluded, so users stay where the scene looks good.
-5. Only cells reachable from the spawn point by steps of 30 cm or less are kept.
+4. Areas where the capture is blurry (median splat size above 4 cm) are excluded, so users stay where the scene looks good.
+5. Small gaps where no floor was found are filled from their neighbours, so there are no invisible pillars.
+6. Only cells reachable from the spawn point by steps of 30 cm or less are kept.
 
 The controller treats blocked cells as solid boxes (player radius 25 cm), applies gravity, and snaps to the floor height. There's no physics engine dependency.
 

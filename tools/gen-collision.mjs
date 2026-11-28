@@ -30,7 +30,13 @@ const P = {
     // Capture quality: near the edges of a capture the splats get big and blurry.
     // Areas whose median splat size (within 0-3 m height, 1 m cells) is above this are not walkable.
     qualityCell: 1.0,
-    maxMedianSplatSize: 0.02
+    // 4 cm: lower values also flagged sharp, open paved squares (large flat floor splats) as blurry.
+    maxMedianSplatSize: 0.04,
+    holeFillPasses: 2,
+    // Grid extent = splat position percentiles plus a margin. Must be wide enough that
+    // walkable streets are not cut off at the edge of the grid.
+    boundsPct: 0.001,
+    boundsMargin: 3
 };
 
 // ---------- Read PLY ----------
@@ -74,8 +80,8 @@ console.log(`read ${count} splats, ${n} above opacity ${P.minOpacity}`);
 // Use percentiles rather than min/max so far-away stray splats don't blow up the grid.
 const pctOf = (arr, q) => { const s = Float32Array.from(arr).sort(); return s[Math.floor(q * (s.length - 1))]; };
 const xsN = xs.subarray(0, n), zsN = zs.subarray(0, n);
-let minX = pctOf(xsN, 0.005) - 1, maxX = pctOf(xsN, 0.995) + 1;
-let minZ = pctOf(zsN, 0.005) - 1, maxZ = pctOf(zsN, 0.995) + 1;
+let minX = pctOf(xsN, P.boundsPct) - P.boundsMargin, maxX = pctOf(xsN, 1 - P.boundsPct) + P.boundsMargin;
+let minZ = pctOf(zsN, P.boundsPct) - P.boundsMargin, maxZ = pctOf(zsN, 1 - P.boundsPct) + P.boundsMargin;
 minX = Math.floor(minX / P.cell) * P.cell; minZ = Math.floor(minZ / P.cell) * P.cell;
 const W = Math.ceil((maxX - minX) / P.cell) + 1, H = Math.ceil((maxZ - minZ) / P.cell) + 1;
 const cells = Array.from({ length: W * H }, () => []);
@@ -90,7 +96,7 @@ const floor = new Float32Array(W * H).fill(NaN);
 const blocked = new Uint8Array(W * H);
 for (let c = 0; c < W * H; c++) {
     const a = cells[c].filter((y) => y >= P.floorSearch[0] && y <= P.floorSearch[1]).sort((p, q) => p - q);
-    if (a.length < P.minFloorCount) { blocked[c] = 1; continue; }
+    if (a.length < P.minFloorCount) { blocked[c] = 3; continue; }
     // Floor = densest 6 cm slab among the lowest splats (robust against stray splats below ground).
     let best = a[0], bestN = 0;
     const lowEnd = Math.min(a.length, Math.max(P.minFloorCount, Math.floor(a.length * 0.5)));
@@ -102,6 +108,25 @@ for (let c = 0; c < W * H; c++) {
     const band = cells[c].filter((y) => y > best + P.bodyMin && y < best + P.bodyMax).length;
     if (band >= P.obstacleMinCount && band > bestN * P.obstacleDensity) blocked[c] = 1;
 }
+
+// ---------- Fill small holes ----------
+// Cells with too few splats to find a floor (e.g. dark or shiny paving) would act as invisible
+// pillars in the middle of a street. If most neighbours have a floor, take their median height.
+let filled = 0;
+for (let pass = 0; pass < P.holeFillPasses; pass++) {
+    const fill = [];
+    for (let c = 0; c < W * H; c++) {
+        if (blocked[c] !== 3) continue;
+        const cx = c % W, cz = (c / W) | 0, hs = [];
+        for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+            const nx = cx + dx, nz = cz + dz;
+            if ((dx || dz) && nx >= 0 && nz >= 0 && nx < W && nz < H && !blocked[nz * W + nx]) hs.push(floor[nz * W + nx]);
+        }
+        if (hs.length >= 5) fill.push([c, hs.sort((p, q) => p - q)[hs.length >> 1]]);
+    }
+    for (const [c, h] of fill) { blocked[c] = 0; floor[c] = h; filled++; }
+}
+console.log(`holes filled: ${filled}`);
 
 // ---------- Capture quality filter ----------
 const QW = Math.ceil(W * P.cell / P.qualityCell), QH = Math.ceil(H * P.cell / P.qualityCell);
@@ -121,7 +146,7 @@ let lowQuality = 0;
 for (let c = 0; c < W * H; c++) {
     if (blocked[c]) continue;
     const qx = Math.floor((c % W) * P.cell / P.qualityCell), qz = Math.floor(((c / W) | 0) * P.cell / P.qualityCell);
-    if (!qGood[qz * QW + qx]) { blocked[c] = 1; lowQuality++; }
+    if (!qGood[qz * QW + qx]) { blocked[c] = 2; lowQuality++; }
 }
 console.log(`cells removed for low capture quality: ${lowQuality}`);
 
@@ -176,13 +201,14 @@ fs.writeFileSync(outPath, JSON.stringify(out));
 console.log(`grid ${W}×${H} (${P.cell} m), walkable cells: ${walkable} (${(walkable * P.cell * P.cell).toFixed(1)} m²)`);
 console.log(`bounds x ${minX.toFixed(1)}..${(minX + W * P.cell).toFixed(1)}, z ${minZ.toFixed(1)}..${(minZ + H * P.cell).toFixed(1)}`);
 
-// ASCII preview (every cell): # blocked, . walkable, S spawn
+// ASCII preview (every cell): . walkable, S spawn, # obstacle, q low capture quality,
+// u open but not reachable from spawn, blank = no floor found
 let txt = '';
 for (let r = 0; r < H; r++) {
     let line = '';
     for (let c = 0; c < W; c++) {
         const i = r * W + c;
-        line += i === start ? 'S' : reach[i] ? '.' : (blocked[i] ? '#' : ' ');
+        line += i === start ? 'S' : reach[i] ? '.' : ['u', '#', 'q', ' '][blocked[i]];
     }
     txt += line + '\n';
 }
