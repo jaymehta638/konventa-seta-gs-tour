@@ -11,7 +11,7 @@
 
 import fs from 'fs';
 
-const [plyPath, outPath, sx = '0', sz = '0'] = process.argv.slice(2);
+const [plyPath, outPath, sx = '0', sz = '0'] = process.argv.slice(2).filter((a) => a !== '--force');
 if (!plyPath || !outPath) {
     console.error('Usage: node tools/gen-collision.mjs <scene.ply> <out.json> [spawnX spawnZ]');
     process.exit(1);
@@ -38,6 +38,14 @@ const P = {
     boundsPct: 0.001,
     boundsMargin: 3
 };
+
+// Don't silently throw away edits made in the collision editor (?edit).
+try {
+    if (JSON.parse(fs.readFileSync(outPath, "utf8")).editedManually && !process.argv.includes("--force")) {
+        console.error(`${outPath} contains manual edits from the collision editor. Re-run with --force to overwrite them.`);
+        process.exit(1);
+    }
+} catch { /* no existing file */ }
 
 // ---------- Read PLY ----------
 const fd = fs.openSync(plyPath, 'r');

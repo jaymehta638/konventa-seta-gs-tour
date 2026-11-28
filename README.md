@@ -57,6 +57,24 @@ The controller treats blocked cells as solid boxes (player radius 25 cm), applie
 node tools/gen-collision.mjs <scene.ply> public/assets/collision.json <spawnX> <spawnZ>
 ```
 
+### Editing collision by hand
+
+Run `npm run dev` and open `http://localhost:5173/?edit`. The walkable grid is drawn over the scene:
+green hatching is walkable floor, the yellow line is the edge of the walkable area, and red marks blocked cells.
+
+| Input | Action |
+|---|---|
+| Right mouse drag | Look around |
+| W A S D, Q / E | Fly, down / up (Shift = faster) |
+| F | Switch between flying and a walk test with collision |
+| Left mouse drag | Paint |
+| 1 / 2 | Paint walkable / blocked |
+| [ ] | Brush size |
+| Ctrl+Z | Undo |
+| Ctrl+S | Save to `public/assets/collision.json` (the first save keeps `collision.backup.json`) |
+
+Once a grid has been edited by hand, the generator refuses to overwrite it unless you add `--force`.
+
 ## Deploy
 
 `npm run build`, then upload `dist/` to any static host (Netlify, Vercel, GitHub Pages, S3/CloudFront).

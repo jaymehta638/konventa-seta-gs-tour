@@ -6,7 +6,8 @@ import { Metrics } from './metrics.js';
 
 const metrics = new Metrics();
 const params = new URLSearchParams(location.search);
-const DEBUG = params.has('debug');
+const EDIT = params.has('edit');          // collision editor (see src/editor.js)
+const DEBUG = params.has('debug') || EDIT;
 
 const $ = (id) => document.getElementById(id);
 const ui = {
@@ -154,6 +155,13 @@ let panelOpen = false;
 function locked() { return document.pointerLockElement === canvas; }
 
 function refreshState() {
+    if (EDIT) {
+        // The editor drives the camera with right-drag instead of pointer lock.
+        controller.enabled = !panelOpen;
+        ui.paused.hidden = true;
+        ui.crosshair.hidden = true;
+        return;
+    }
     controller.enabled = started && locked() && !panelOpen;
     ui.paused.hidden = !started || locked() || panelOpen;
     ui.crosshair.hidden = !controller.enabled;
@@ -171,7 +179,7 @@ document.addEventListener('mousemove', (e) => {
 });
 
 canvas.addEventListener('click', () => {
-    if (!started || panelOpen) return;
+    if (EDIT || !started || panelOpen) return;
     if (locked()) hotspots.activateAimed();
     else requestLock();
 });
@@ -260,6 +268,12 @@ if (DEBUG) {
     ui.debug.hidden = false;
     controller.fly = true;
 }
+let editor = null;
+if (EDIT) {
+    const { CollisionEditor } = await import('./editor.js');
+    editor = new CollisionEditor(app, camera, controller, canvas);
+    ui.debug.hidden = true; // the editor has its own panel
+}
 
 // ---------- Frame loop ----------
 app.on('update', (dt) => {
@@ -267,7 +281,8 @@ app.on('update', (dt) => {
     controller.update(dt);
     hotspots.update();
     metrics.frame(dt, controller.enabled && controller.moving);
-    if (DEBUG) {
+    if (editor) editor.update();
+    else if (DEBUG) {
         if (showColliders) controller.drawDebug();
         const f = controller.feet;
         ui.debug.textContent = `DEBUG  fly:${controller.fly ? 'on' : 'off'} (F)  colliders (C)  log pos (P)\n` +
@@ -280,7 +295,8 @@ loadScene()
     .then(() => {
         ui.loading.classList.add('done');
         setTimeout(() => (ui.loading.hidden = true), 400);
-        ui.start.hidden = false;
+        if (EDIT) started = true; // hotspot markers stay hidden so they don't catch paint clicks
+        else ui.start.hidden = false;
         metrics.mark('interactive');
         refreshState();
     })
@@ -291,4 +307,4 @@ loadScene()
     });
 
 // Expose for debugging in the console.
-window.__app = { app, controller, metrics, CONFIG };
+window.__app = { app, controller, metrics, CONFIG, editor };

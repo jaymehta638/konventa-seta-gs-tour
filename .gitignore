@@ -2,3 +2,4 @@ node_modules/
 dist/
 work/
 tools/collision.preview.txt
+public/assets/collision.backup.json
