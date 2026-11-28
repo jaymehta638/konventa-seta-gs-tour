@@ -1,104 +1,79 @@
 # Technical Report – Konventa Sēta Gaussian Splat Web Prototype
 
-**Live URL:** _[add after deploy]_
-**Source code:** _[GitHub link]_
+**Live URL:** _[Netlify link]_
+**Source code:** https://github.com/jaymehta638/konventa-seta-gs-tour
 **Author:** Jay Mehta
 
-## 1. Summary
+## 1. Technologies and libraries
 
-The provided Gaussian Splatting capture of Konventa Sēta runs as an interactive first-person environment directly in the browser. Users walk with WASD and mouse look, under gravity, with collision against walls and obstacles. Two hotspots open information panels. A loading screen shows real download progress, and the scene becomes interactive as soon as it has rendered.
+| Area | Choice |
+|---|---|
+| Rendering | PlayCanvas Engine 2.24 (WebGL2, optional WebGPU via `?webgpu`) |
+| Scene format | SOG (compressed Gaussian Splat format, WebP-based) |
+| Navigation and collision | Custom first-person controller, with a collision grid generated from the capture (`tools/gen-collision.mjs`) |
+| UI | HTML/CSS overlays (loading screen, hotspot markers, info panels) |
+| Build and hosting | Vite 6, Netlify |
 
-## 2. Technology choices
+There's no physics engine and no other runtime dependency.
 
-| Area | Choice | Why |
-|---|---|---|
-| Renderer | **PlayCanvas Engine 2.24** (WebGL2, optional WebGPU) | Native, actively maintained Gaussian Splat renderer. Loads the compressed SOG format directly, with GPU sorting and spherical harmonics. Runs in all modern desktop browsers with no plugins. |
-| Scene format | **SOG** (WebP-texture-based, quantized) | About 18× smaller than the source PLY while keeping full spherical harmonics. Decoding is done by the browser's native WebP decoder, so it's fast and doesn't block the page. |
-| Physics / collision | **Custom lightweight controller + collision grid generated from the capture** | A full physics engine (ammo.js) adds about 1.5 MB and needs hand-built collision meshes. A walkable height grid derived from the splats is about 20 KB gzipped, needs no manual modelling, and fits the walking use case. |
-| UI | Plain HTML/CSS overlays | Crisp text at any resolution, accessible, and doesn't cost GPU time. |
-| Build | Vite | Fast dev server and a small, tree-shaken production bundle. |
-
-Unity was not used. The Unity Gaussian Splatting package relies on compute shaders, which Unity's WebGL target doesn't support. A web-native engine gives a much smaller download and faster start.
-
-## 3. Optimization
+## 2. Optimization
 
 ### Scene file
 | | Size | Splats |
 |---|---|---|
-| Original PLY (`scene.ply`) | 1,124 MB (1,178,531,441 bytes) | 4,993,771 (SH degree 3) |
-| Provided SOG (`scene.sog`) | 62.5 MB (65,564,931 bytes) | 4,993,771 |
-| Delivered | 62.5 MB (the provided SOG) | 4,993,771 |
+| Original PLY (`scene.ply`) | 1,124 MB | 4,993,771 (SH degree 3) |
+| Delivered SOG (`scene.sog`) | **62.5 MB (18× smaller)** | 4,993,771 |
 
-The provided SOG is already about 18× smaller than the PLY, so it is delivered as is. Splat count could be reduced further with `splat-transform` (floater filtering, cropping to the walkable area), but that pass needs a machine with more RAM for a 5M-splat, 1.1 GB source.
+SOG stores positions, colours and spherical harmonics as quantized WebP textures. The browser's native image decoder unpacks them, which is fast and doesn't block the page.
 
 ### Loading
-- The scene is **preloaded from the HTML `<head>`** (`<link rel="preload">`), so the download starts before any JavaScript runs.
-- **Streaming download with a real progress bar** (bytes received / total).
-- The collision grid (about 20 KB gzipped) loads in parallel with the scene.
-- **JS bundle trimmed**: only the engine systems used (camera and gaussian splats) are included. 396 KB gzipped (down from 554 KB with the full engine).
+- The scene download starts from the HTML `<head>` (preload), before any JavaScript runs.
+- The download is streamed, with a real progress bar (MB received / total).
+- The collision grid is 17 KB gzipped and loads in parallel.
+- The JS bundle includes only the engine parts used (camera and splat rendering): **404 KB gzipped**, against 554 KB for the full engine.
 - Hotspot images load only when a panel opens.
-- The user can start as soon as the first frame has rendered.
+- The user can start walking as soon as the first frame has rendered.
 
 ### Runtime
-- **Render resolution capped** at 1.5× device pixel ratio. Splat cost scales with pixel count, and this avoids 4K-class framebuffers on high-DPI laptops for little visible gain (`?dpr=` to override).
-- Antialiasing off (splats are already soft, so MSAA only costs fill rate).
-- Collision is an O(1) grid lookup per frame. There's no physics simulation.
-- No per-frame allocations in the hot path of the controller.
+- Render resolution is capped at 1.5× device pixel ratio. Splat cost scales with pixel count, so this avoids 4K-size framebuffers on high-DPI screens.
+- Antialiasing is off, since splats are already soft.
+- Collision is one grid lookup per frame, with no physics simulation and no per-frame memory allocations.
 
-## 4. Navigation and collision
+### Collision proxy (for navigation)
+Splats have no surfaces, so a walkable height map is generated from the capture:
+- 20 cm cells; floor height is taken from the densest low splats.
+- A cell is blocked where splats are dense at body height (walls, doors, planters).
+- Blurry edge areas of the capture are excluded.
+- Only areas reachable from the start point are kept.
 
-- Eye height 1.65 m, walking speed 1.4 m/s (average human pace), Shift for 2.8 m/s.
-- Gravity 9.81 m/s². The player snaps to the floor and can't fall through it.
-- Collision radius 25 cm. Steps up to 30 cm are walkable.
-- **Collision proxy generated from the capture** (`tools/gen-collision.mjs`):
-  - 20 cm grid on the ground plane. Floor height per cell is estimated from the lowest dense splats.
-  - A cell is blocked if dense splats exist at body height (walls, doors, planters, trees).
-  - Areas where the capture is blurry (median splat size above 2 cm) are excluded, keeping users where the scene looks good.
-  - Only areas connected to the spawn point are walkable.
-  - Result: about 819 m² of walkable courtyards and passages.
-- Verified: walking into walls, the door steps and the planters stops the player. Dropping from 3 m lands on the floor. Speed measured at 1.40 m/s.
+The result is about 819 m² of walkable area. Eye height is 1.65 m, walking speed 1.4 m/s (Shift: 2.8 m/s), gravity 9.81 m/s², and steps up to 30 cm can be climbed.
 
-## 5. Hotspots
+## 3. Performance results
 
-- Two hotspots, anchored in 3D world space and re-projected every frame so they stay in place as the camera moves:
-  1. **A Courtyard Through History**, above the planter tree in the inner courtyard, visible from the start position.
-  2. **A Place Through the Centuries**, beside the historic white double door, a few steps away.
-- Open them by aiming the crosshair and clicking (while walking), or by clicking the marker directly (mouse released).
-- The panel shows the image, title, text and a close button. Movement pauses while it's open. Closing it (×, Esc or clicking outside) returns straight to walking.
-
-## 6. Performance results
-
-Measured with the built-in performance panel (press **M** → *Copy results*).
+Measured with the built-in performance panel (press **M** in the tour) on the production build.
 
 **Test setup**
-- Hardware: _[CPU, GPU, RAM]_
-- Browser: _[Chrome version]_
-- Display / render resolution: _[e.g. 1920×1080, DPR 1.0]_
-- Network: _[e.g. 100 Mbps fibre; and Chrome DevTools "Fast 4G" throttling]_
+- Hardware: _[CPU]_, AMD Radeon integrated graphics, _[RAM]_
+- Browser: _[Chrome version]_, Windows 11
+- Resolution: _[e.g. 1920×1080]_
+- Network: _[connection speed]_, and Chrome DevTools "Fast 4G" throttling
 
-| Metric | Normal network | Throttled (Fast 4G) |
+| Metric | Normal network | Fast 4G (throttled) |
 |---|---|---|
-| Scene download size | | |
-| Time to first scene image | | |
+| Download size | 62.5 MB | 62.5 MB |
+| Time to first image | | |
 | Time to interactive | | |
 | Average FPS while navigating | | |
 | Worst 30-frame FPS | | |
 | JS heap memory (peak) | | |
 
 Notes:
-- *Time to first image* = from navigation start to the first rendered frame containing the scene.
-- *FPS* only counts frames where the user is moving or looking around.
-- GPU memory isn't exposed to web pages. The splat data occupies roughly _[estimate]_ of GPU memory as textures.
+- *Time to first image* is measured from opening the page to the first rendered frame of the scene. *Time to interactive* is when the user can start walking.
+- FPS counts only frames where the user is moving or looking around.
+- Browsers don't expose GPU memory to web pages. The JS heap is reported instead.
 
-## 7. Path to multi-space digital twins
+## 4. Scaling to larger digital twins
 
-This prototype was structured to scale:
-- **Multiple connected spaces:** each space would be its own SOG and collision grid. Neighbouring spaces preload when the user approaches a doorway or passage and are released when they're far away.
-- **Streaming LOD:** PlayCanvas supports streamed level-of-detail splats (`lod-meta.json`, generated by `splat-transform`). Distant areas load at low detail first and refine on approach. This would cut time-to-first-image on large buildings.
-- **Collision:** the same grid generator runs per space. Multi-floor buildings would use one grid per floor, linked at stairs.
-
-## 8. Known limitations
-
-- The edges of the capture are blurry. Walkable areas are restricted to well-captured parts, but looking outward from an edge still shows soft areas.
-- Collision is 2.5D (height grid), which suits walking. Overhangs and multi-level spaces would need per-floor grids.
-- Pointer lock needs a click to start (a browser security requirement).
+- **Multiple spaces:** each space gets its own SOG and collision grid. The next space preloads as the user approaches a doorway, and spaces far away are unloaded.
+- **Streaming LOD:** PlayCanvas supports streamed level-of-detail splats (generated with `splat-transform`). Low detail loads first and refines nearby, which cuts time to first image on large buildings.
+- **Splat reduction:** cropping and floater removal with `splat-transform` or SuperSplat would lower both file size and GPU cost for weaker devices.
