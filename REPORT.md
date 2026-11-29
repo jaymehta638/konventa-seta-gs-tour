@@ -28,19 +28,16 @@ There's no physics engine and no other runtime dependency.
 The capture was converted into a streamed level-of-detail scene (`tools/build-lod.mjs`):
 - Three simplified levels were made with `splat-transform --decimate` (50%, 20% and 8% of the splats). Neighbouring splats are merged rather than deleted, so coarse levels still look solid.
 - All four levels are split into spatial chunks of about 512k splats each, in SOG format (quantized WebP textures with full spherical harmonics).
-- At runtime the engine loads and renders, for each area, the level that matches its distance from the camera. Full detail is used within about 6 m, and coarser levels further away, where the difference isn't visible.
+- At runtime the engine picks, for each area, the level that matches its distance from the camera. Everything within 12 m is rendered at **full detail**. Coarser levels are used from 12 m, 36 m and 108 m away, where the difference isn't visible.
 
 ### Rendering performance
-- **Splat budget:** the LOD system renders about 1.5M splats at a time instead of all 5M. This cuts GPU raster cost and CPU sorting by roughly 3×, and spends the detail where the visitor is looking.
-- **Adaptive quality** (`src/governor.js`): every second the average frame rate is checked.
-  - Below 55 FPS, the splat budget is lowered first (distant areas lose detail first), then the render resolution.
-  - Above 70 FPS, both are raised again, up to 3M splats at full resolution.
-  - Strong GPUs get maximum quality, weak ones stay smooth. `?quality=max` turns this off.
+- **Fewer splats, same image:** distance-based LOD renders about 1.8–2.2M splats at a time instead of all 5M, with no visible loss up close. This cuts GPU raster cost and CPU sorting by more than half.
+- **Adaptive resolution** (`src/governor.js`): if the frame rate stays below 50 FPS, the render resolution is lowered in small steps, but never below the screen's native resolution, so the image doesn't get blurry. It's raised again above 65 FPS. `?quality=max` renders every splat at full resolution.
 - Render resolution is capped at 1.5× device pixel ratio. Splat cost scales with pixel count, so this avoids 4K-size framebuffers on high-DPI screens.
 - Antialiasing is off, since splats are already soft.
 
 ### Loading
-- Only the chunks needed for the start view are downloaded before the first image. The rest stream in the background as the visitor moves.
+- **Progressive start:** the first image uses the coarser levels only (about 17 MB, compared with 62.5 MB for the single file). Full detail then streams in within a few seconds, while the visitor reads the start screen. Further chunks load in the background as the visitor moves.
 - Chunks are cached by the browser, so a second visit starts almost instantly.
 - The collision grid is 20 KB gzipped and loads in parallel.
 - The JS bundle includes only the engine parts used (camera and splat rendering): **404 KB gzipped**, against 554 KB for the full engine.

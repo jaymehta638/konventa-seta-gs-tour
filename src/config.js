@@ -7,8 +7,11 @@ export const CONFIG = {
     // A single file also works: sceneUrl: 'assets/scene.sog', sceneFilename: 'scene.sog'.
     sceneUrl: 'assets/lod/lod-meta.json',
     sceneFilename: 'lod-meta.json',
-    // LOD falloff: full detail within lodBaseDistance metres, each further level at x lodMultiplier.
-    lod: { lodBaseDistance: 6, lodMultiplier: 2.5 },
+    // LOD falloff: full detail within lodBaseDistance metres; the next levels start at
+    // x lodMultiplier each (here 12 m, 36 m, 108 m), where the difference is not visible.
+    lod: { lodBaseDistance: 12, lodMultiplier: 3 },
+    // Coarsest-allowed level for the very first image (0 = full detail). Full detail follows right after.
+    firstViewLod: 2,
     collisionUrl: 'assets/collision.json',
 
     // 3DGS captures usually come in upside down (COLMAP convention), so flip them.

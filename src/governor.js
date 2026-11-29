@@ -1,28 +1,36 @@
-// Adaptive quality: keeps the frame rate smooth on weaker GPUs without lowering quality on
-// strong ones. Every second it looks at the average frame time and adjusts, in this order:
-//   1. the splat budget (how many splats the LOD system may render; distant areas lose detail first)
-//   2. the render resolution (only if the budget is already at its minimum)
-// and raises them again when there's headroom. Changes are gradual, so they're hard to notice.
+// Quality settings for the streamed splat scene, plus a gentle adaptive resolution.
+//
+// Detail: LOD levels are chosen by distance only ("limit" budget mode), so everything near the
+// visitor always renders at full detail. Coarser levels are used only far away, where they look
+// the same. The splat budget is a safety cap, not a target.
+//
+// Resolution: if the frame rate stays below the target, the render resolution is lowered in small
+// steps, but never below the screen's native resolution (1 CSS pixel = 1 rendered pixel), so the
+// image never gets visibly blurry. It's raised again when there's headroom.
+
+import * as pc from 'playcanvas';
 
 export class QualityGovernor {
     constructor(app, opts) {
         this.app = app;
         this.o = {
-            targetFps: 55,      // aim for this or better
-            headroomFps: 70,    // above this, raise quality again
-            minBudget: 700_000,
-            maxBudget: 3_000_000,
-            minDpr: 0.6,
+            targetFps: 50,
+            headroomFps: 65,
+            splatBudget: 4_000_000, // cap only; distance-based LOD normally uses less
+            minDpr: 1.0,
             maxDpr: 1.5,
             ...opts
         };
-        this.budget = this.o.startBudget ?? 1_500_000;
-        this.dpr = Math.min(window.devicePixelRatio, this.o.maxDpr);
+        this.budget = this.o.splatBudget;
+        this.maxDpr = Math.min(window.devicePixelRatio, this.o.maxDpr);
+        this.minDpr = Math.min(this.maxDpr, this.o.minDpr);
+        this.dpr = this.maxDpr;
         this.enabled = true;
-        this._t = 0;
         this._frames = 0;
         this._time = 0;
         this._settle = 0;
+        const gs = app.scene.gsplat;
+        if (gs) gs.splatBudgetMode = pc.GSPLAT_BUDGET_LIMIT;
         this.apply();
     }
 
@@ -45,26 +53,17 @@ export class QualityGovernor {
         const fps = this._frames / this._time;
         this._frames = 0;
         this._time = 0;
-        if (this._settle > 0) { this._settle--; return; } // let the last change take effect
-        const o = this.o;
-        if (fps < o.targetFps) {
-            const k = Math.max(0.6, fps / o.targetFps); // bigger step when far below target
-            if (this.budget > o.minBudget) this.budget = Math.max(o.minBudget, this.budget * k);
-            else if (this.dpr > o.minDpr) this.dpr = Math.max(o.minDpr, +(this.dpr - 0.1).toFixed(2));
-            else return;
-        } else if (fps > o.headroomFps) {
-            const maxDpr = Math.min(window.devicePixelRatio, o.maxDpr);
-            if (this.dpr < maxDpr) this.dpr = Math.min(maxDpr, +(this.dpr + 0.1).toFixed(2));
-            else if (this.budget < o.maxBudget) this.budget = Math.min(o.maxBudget, this.budget * 1.15);
-            else return;
-        } else {
-            return;
-        }
+        if (this._settle > 0) { this._settle--; return; }
+        let next = this.dpr;
+        if (fps < this.o.targetFps) next = Math.max(this.minDpr, +(this.dpr - 0.05).toFixed(2));
+        else if (fps > this.o.headroomFps) next = Math.min(this.maxDpr, +(this.dpr + 0.05).toFixed(2));
+        if (next === this.dpr) return;
+        this.dpr = next;
         this._settle = 1;
         this.apply();
     }
 
     state() {
-        return { splatBudget: Math.round(this.budget), renderScale: this.dpr };
+        return { splatBudgetCap: Math.round(this.budget), renderScale: this.dpr };
     }
 }

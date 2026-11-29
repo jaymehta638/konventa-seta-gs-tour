@@ -46,10 +46,11 @@ app.setCanvasResolution(pc.RESOLUTION_AUTO);
 window.addEventListener('resize', () => app.resizeCanvas());
 app.start();
 
-// Adaptive quality (splat budget first, then resolution). ?quality=max turns it off.
+// Quality: distance-based LOD (full detail nearby) and gentle adaptive resolution.
+// ?quality=max renders every splat at full detail at full resolution.
 const maxDpr = Number(params.get('dpr')) || 1.5;
 const governor = new QualityGovernor(app, { maxDpr });
-if (params.get('quality') === 'max') { governor.enabled = false; governor.budget = 0; governor.dpr = Math.min(window.devicePixelRatio, maxDpr); governor.apply(); }
+if (params.get('quality') === 'max') { governor.enabled = false; app.scene.gsplat.splatBudgetMode = pc.GSPLAT_BUDGET_TARGET; governor.budget = 0; governor.apply(); }
 
 const camera = new pc.Entity('camera');
 camera.addComponent('camera', {
@@ -126,12 +127,16 @@ async function loadScene() {
         app.assets.add(asset);
         await loadAsset(asset);
         metrics.mark('sceneDecoded');
-        addSplatEntity(asset);
-        // Wait until the chunks for the start view have arrived (no new chunk for a moment).
+        // Progressive start: show the coarser levels first (a few MB), then switch to full detail,
+        // which streams in while the visitor reads the start screen.
+        const splat = addSplatEntity(asset);
+        splat.gsplat.lodRangeMin = CONFIG.firstViewLod;
         await watch.settled((f) => setProgress(0.1 + f * 0.85, 'Loading…'));
         metrics.mark('downloadEnd');
         metrics.set('downloadBytes', watch.bytes());
+        metrics.set('firstViewMB', +(watch.bytes() / 1048576).toFixed(1));
         watch.keepCounting(metrics);
+        splat.gsplat.lodRangeMin = 0;
     } else {
         const blob = await download(CONFIG.sceneUrl, (got, total) => {
             setProgress(total ? (got / total) * 0.9 : 0, 'Loading…');
@@ -169,6 +174,7 @@ function addSplatEntity(asset) {
     splat.addComponent('gsplat', { asset, ...CONFIG.lod });
     splat.setLocalEulerAngles(...CONFIG.sceneEuler);
     app.root.addChild(splat);
+    return splat;
 }
 
 // Tracks the streamed chunk downloads (via Resource Timing) to drive the loading bar and metrics.
@@ -192,7 +198,7 @@ function watchStreaming(prefix) {
             const t0 = performance.now();
             const iv = setInterval(() => {
                 const now = performance.now();
-                onProgress(Math.min(1, count / 40)); // the first view typically needs a few dozen chunks
+                onProgress(Math.min(1, count / 12)); // the coarse first view needs about a dozen files
                 const quiet = now - last > 400 && count > 2;
                 if (quiet || now - t0 > 60000) { clearInterval(iv); onProgress(1); resolve(); }
             }, 100);

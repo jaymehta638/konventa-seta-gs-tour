@@ -47,6 +47,7 @@ export class Metrics {
         const conn = navigator.connection;
         return {
             downloadSizeMB: this.info.downloadBytes ? +(this.info.downloadBytes / 1048576).toFixed(1) : null,
+            firstViewDownloadMB: this.info.firstViewMB ?? null,
             splatCount: this.info.splatCount ?? null,
             downloadMs: ms('downloadEnd') !== null ? ms('downloadEnd') - ms('downloadStart') : null,
             decodeMs: ms('sceneDecoded') !== null && ms('sceneDecoded') >= ms('downloadEnd') ? ms('sceneDecoded') - ms('downloadEnd') : null,
