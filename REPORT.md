@@ -28,12 +28,12 @@ There's no physics engine and no other runtime dependency.
 The capture was converted into a streamed level-of-detail scene (`tools/build-lod.mjs`):
 - Three simplified levels were made with `splat-transform --decimate` (50%, 20% and 8% of the splats). Neighbouring splats are merged rather than deleted, so coarse levels still look solid.
 - All four levels are split into spatial chunks of about 512k splats each, in SOG format (quantized WebP textures with full spherical harmonics).
-- At runtime the engine picks, for each area, the level that matches its distance from the camera. Everything within 12 m is rendered at **full detail**. Coarser levels are used from 12 m, 36 m and 108 m away, where the difference isn't visible.
+- At runtime the engine picks, for each area, the level that matches its distance from the camera. Everything within 25 m is rendered at **full detail**. Coarser levels are used from 25 m, 75 m and 225 m away, where the difference isn't visible.
 
 ### Rendering performance
-- **Fewer splats, same image:** distance-based LOD renders about 1.8–2.2M splats at a time instead of all 5M, with no visible loss up close. This cuts GPU raster cost and CPU sorting by more than half.
-- **Adaptive resolution** (`src/governor.js`): if the frame rate stays below 50 FPS, the render resolution is lowered in small steps, but never below the screen's native resolution, so the image doesn't get blurry. It's raised again above 65 FPS. `?quality=max` renders every splat at full resolution.
-- Render resolution is capped at 1.5× device pixel ratio. Splat cost scales with pixel count, so this avoids 4K-size framebuffers on high-DPI screens.
+- **Fewer splats, same image:** distance-based LOD renders about 2.7–3.3M splats at a time instead of all 5M, with no visible loss. This cuts GPU raster cost and CPU sorting by about 40%.
+- **Full resolution:** the scene always renders at the screen's own pixel density (capped at 2× for very high-DPI screens). `?quality=max` renders every splat.
+- The render resolution cap is 2× device pixel ratio. Splat cost scales with pixel count, so this avoids 4K-size framebuffers on high-DPI screens.
 - Antialiasing is off, since splats are already soft.
 
 ### Loading

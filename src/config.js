@@ -8,8 +8,8 @@ export const CONFIG = {
     sceneUrl: 'assets/lod/lod-meta.json',
     sceneFilename: 'lod-meta.json',
     // LOD falloff: full detail within lodBaseDistance metres; the next levels start at
-    // x lodMultiplier each (here 12 m, 36 m, 108 m), where the difference is not visible.
-    lod: { lodBaseDistance: 12, lodMultiplier: 3 },
+    // x lodMultiplier each (here 25 m, 75 m, 225 m), where the difference is not visible.
+    lod: { lodBaseDistance: 25, lodMultiplier: 3 },
     // Coarsest-allowed level for the very first image (0 = full detail). Full detail follows right after.
     firstViewLod: 2,
     collisionUrl: 'assets/collision.json',

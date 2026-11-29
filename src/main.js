@@ -32,7 +32,7 @@ const device = await pc.createGraphicsDevice(canvas, {
 });
 // Cap the pixel ratio: splat rendering cost scales with pixel count, and 4K-class
 // framebuffers on high-DPI laptops cost a lot of FPS for little visible gain.
-device.maxPixelRatio = Math.min(window.devicePixelRatio, Number(params.get('dpr')) || 1.5);
+device.maxPixelRatio = Math.min(window.devicePixelRatio, Number(params.get('dpr')) || 2);
 const appOptions = new pc.AppOptions();
 appOptions.graphicsDevice = device;
 appOptions.mouse = new pc.Mouse(canvas);
@@ -48,7 +48,7 @@ app.start();
 
 // Quality: distance-based LOD (full detail nearby) and gentle adaptive resolution.
 // ?quality=max renders every splat at full detail at full resolution.
-const maxDpr = Number(params.get('dpr')) || 1.5;
+const maxDpr = Number(params.get('dpr')) || 2;
 const governor = new QualityGovernor(app, { maxDpr });
 if (params.get('quality') === 'max') { governor.enabled = false; app.scene.gsplat.splatBudgetMode = pc.GSPLAT_BUDGET_TARGET; governor.budget = 0; governor.apply(); }
 

@@ -18,12 +18,13 @@ export class QualityGovernor {
             headroomFps: 65,
             splatBudget: 4_000_000, // cap only; distance-based LOD normally uses less
             minDpr: 1.0,
-            maxDpr: 1.5,
+            maxDpr: 2,
             ...opts
         };
         this.budget = this.o.splatBudget;
         this.maxDpr = Math.min(window.devicePixelRatio, this.o.maxDpr);
-        this.minDpr = Math.min(this.maxDpr, this.o.minDpr);
+        // Never render below the screen's own pixel density: only extra supersampling is adaptive.
+        this.minDpr = Math.min(this.maxDpr, Math.max(this.o.minDpr, window.devicePixelRatio));
         this.dpr = this.maxDpr;
         this.enabled = true;
         this._frames = 0;
