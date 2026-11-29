@@ -23,11 +23,11 @@ There's no physics engine and no other runtime dependency.
 |---|---|---|
 | Original PLY (`scene.ply`) | 1,124 MB | 4,993,771 (SH degree 3) |
 | Provided single SOG (`scene.sog`) | 62.5 MB, all downloaded before the first image | 4,993,771 |
-| **Delivered: streamed LOD** | **~17 MB downloaded for the first view** (113 MB in total, fetched on demand) | 4 levels: 5.0M / 2.5M / 1.0M / 0.4M |
+| **Delivered: streamed LOD** | **~5 MB downloaded for the first view** (113 MB in total, fetched on demand) | 4 levels: 5.0M / 2.5M / 1.0M / 0.4M |
 
 The capture was converted into a streamed level-of-detail scene (`tools/build-lod.mjs`):
 - Three simplified levels were made with `splat-transform --decimate` (50%, 20% and 8% of the splats). Neighbouring splats are merged rather than deleted, so coarse levels still look solid.
-- All four levels are split into spatial chunks of about 512k splats each, in SOG format (quantized WebP textures with full spherical harmonics).
+- All four levels are split into small spatial chunks (about 128k splats, 8 m across), in SOG format (quantized WebP textures with full spherical harmonics).
 - At runtime the engine picks, for each area, the level that matches its distance from the camera. Everything within 25 m is rendered at **full detail**. Coarser levels are used from 25 m, 75 m and 225 m away, where the difference isn't visible.
 
 ### Rendering performance
@@ -37,7 +37,7 @@ The capture was converted into a streamed level-of-detail scene (`tools/build-lo
 - Antialiasing is off, since splats are already soft.
 
 ### Loading
-- **Progressive start:** the first image uses the coarser levels only (about 17 MB, compared with 62.5 MB for the single file). Full detail then streams in within a few seconds, while the visitor reads the start screen. Further chunks load in the background as the visitor moves.
+- **Progressive start:** the first image uses the coarser levels only (about 5 MB, compared with 62.5 MB for the single file). Full detail then streams in within a few seconds, while the visitor reads the start screen. Further chunks load in the background as the visitor moves.
 - Chunks are cached by the browser, so a second visit starts almost instantly.
 - The collision grid is 20 KB gzipped and loads in parallel.
 - The JS bundle includes only the engine parts used (camera and splat rendering): **404 KB gzipped**, against 554 KB for the full engine.
@@ -68,7 +68,7 @@ Measured with the built-in performance panel (press **M** in the tour) on the pr
 
 | Metric | Normal network | Fast 4G (throttled) |
 |---|---|---|
-| Download before first image | ~17 MB | ~17 MB |
+| Download before first image | ~5 MB | ~5 MB |
 | Time to first image | | |
 | Time to interactive | | |
 | Average FPS while navigating | | |

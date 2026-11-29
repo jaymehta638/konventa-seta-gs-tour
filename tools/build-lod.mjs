@@ -27,5 +27,7 @@ run(ply, '--decimate', '50%', 'work/lod1.ply');
 run('work/lod1.ply', '--decimate', '40%', 'work/lod2.ply');
 run('work/lod2.ply', '--decimate', '40%', 'work/lod3.ply');
 fs.rmSync('public/assets/lod', { recursive: true, force: true });
-run(ply, '-l', '0', 'work/lod1.ply', '-l', '1', 'work/lod2.ply', '-l', '2', 'work/lod3.ply', '-l', '3', 'public/assets/lod/lod-meta.json');
+run(ply, '-l', '0', 'work/lod1.ply', '-l', '1', 'work/lod2.ply', '-l', '2', 'work/lod3.ply', '-l', '3',
+    // Small chunks (~128k splats, ~8 m): nearby full detail streams in quickly.
+    '--lod-chunk-count', '128', '--lod-chunk-extent', '8', 'public/assets/lod/lod-meta.json');
 console.log('Done: public/assets/lod/');
