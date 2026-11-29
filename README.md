@@ -35,7 +35,7 @@ src/controller.js       First-person controller: walking, gravity, collision aga
 src/hotspots.js         3D-anchored hotspot markers and aim-to-click
 src/metrics.js          Load timing, FPS while navigating, memory
 src/config.js           Scene-specific settings: spawn, speeds, hotspots
-src/governor.js         Adaptive quality: adjusts splat budget and resolution to keep FPS smooth
+src/governor.js         Quality settings: distance-based LOD, adaptive resolution (never below native)
 src/editor.js           Collision editor (?edit)
 tools/build-lod.mjs     Builds the streamed level-of-detail scene from the PLY capture
 tools/gen-collision.mjs Generates the walkable collision grid from the PLY capture
