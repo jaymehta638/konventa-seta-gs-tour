@@ -60,20 +60,20 @@ Measured on the live Netlify deployment with the built-in performance panel (pre
 **Test setup**
 - Hardware: laptop with AMD Ryzen 7 6800H, NVIDIA GeForce RTX 3050 Laptop GPU (and integrated Radeon 680M), 16 GB RAM
 - Browser: Brave (Chromium 158), Windows 11
-- Resolution: 1920×951 canvas, device pixel ratio 1.0
-- Network: home broadband (the 62.5 MB scene downloaded in 9.0 s, about 58 Mbit/s)
+- Displays: external monitor (1920×951 render, pixel ratio 1.0) and the laptop screen (1920×918 render, pixel ratio 1.25)
+- Network: home broadband, about 58–88 Mbit/s
 
-| Metric | Result |
-|---|---|
-| Scene download | 62.5 MB |
-| Download time | 9.0 s |
-| Scene decode | 0.6 s |
-| Time to first image | 11.5 s |
-| Time to interactive | 11.5 s |
-| **Average FPS while navigating** | **47** (38 s of walking and looking around) |
-| Worst 30-frame FPS | 30.6 |
-| JS heap memory (current / peak) | 125 MB / 247 MB |
-| Splats rendered | 4,993,771 (full quality) |
+| Metric | External monitor | Laptop screen |
+|---|---|---|
+| Scene download | 62.5 MB | 62.5 MB |
+| Download time | 9.0 s | 6.0 s |
+| Scene decode | 0.6 s | 0.7 s |
+| Time to first image | 11.5 s | 8.4 s |
+| Time to interactive | 11.5 s | 8.4 s |
+| **Average FPS while navigating** | **47** (38 s) | **57** (65 s) |
+| Worst 30-frame FPS | 30.6 | 27.7 |
+| JS heap memory (current / peak) | 125 / 247 MB | 124 / 269 MB |
+| Splats rendered | 4,993,771 (full quality) | 4,993,771 (full quality) |
 
 On the same laptop, browsers that run on the integrated Radeon GPU instead of the RTX 3050 reach about 10–20 FPS. That makes the dedicated GPU the deciding factor for 5M-splat scenes, which matches the expected hardware target for a digital twin. For weaker devices, the options tested in this prototype are listed in section 4.
 
