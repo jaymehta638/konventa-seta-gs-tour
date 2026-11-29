@@ -148,3 +148,16 @@ body.walking .hotspot { cursor: none; }
     white-space: pre;
 }
 #editor-hud.dirty { border-left-color: #f0c040; }
+
+/* ---------- Benchmark (?bench) ---------- */
+#bench-status {
+    position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 40;
+    padding: 8px 14px; border-radius: 8px; background: rgba(10, 10, 12, 0.8); color: #f2e6c9; font: 14px/1.4 system-ui, sans-serif;
+}
+#bench-results {
+    position: fixed; inset: 0; z-index: 50; display: grid; place-content: center; gap: 12px;
+    background: rgba(10, 10, 12, 0.92); color: #eee; font: 15px/1.5 system-ui, sans-serif; padding: 24px;
+}
+#bench-results table { border-collapse: collapse; }
+#bench-results td, #bench-results th { padding: 6px 14px; border-bottom: 1px solid #333; text-align: left; }
+#bench-results button { padding: 8px 16px; border-radius: 8px; border: 0; background: #e0b25c; color: #111; font-weight: 600; cursor: pointer; margin-right: 8px; }

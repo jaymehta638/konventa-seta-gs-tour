@@ -173,6 +173,7 @@ function loadAsset(asset) {
 function addSplatEntity(asset) {
     const splat = new pc.Entity('scene');
     splat.addComponent('gsplat', { asset, ...CONFIG.lod });
+    if (params.has('lodmax')) splat.gsplat.lodRangeMax = Number(params.get('lodmax'));
     splat.setLocalEulerAngles(...CONFIG.sceneEuler);
     app.root.addChild(splat);
     return splat;
@@ -368,6 +369,9 @@ loadScene()
         else ui.start.hidden = false;
         metrics.mark('interactive');
         refreshState();
+        if (params.has('bench')) {
+            import('./bench.js').then(({ runBench }) => runBench({ app, controller, metrics, params, streamed }));
+        }
     })
     .catch((err) => {
         console.error(err);
