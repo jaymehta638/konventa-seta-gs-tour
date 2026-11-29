@@ -55,22 +55,27 @@ The result is about 960 m² of walkable courtyards and passages. Eye height is 1
 
 ## 3. Performance results
 
-Measured with the built-in performance panel (press **M** in the tour) on the production build.
+Measured on the live Netlify deployment with the built-in performance panel (press **M** in the tour).
 
 **Test setup**
-- Hardware: _[CPU]_, AMD Radeon integrated graphics, _[RAM]_
-- Browser: _[Chrome version]_, Windows 11
-- Resolution: _[e.g. 1920×1080]_
-- Network: _[connection speed]_, and Chrome DevTools "Fast 4G" throttling
+- Hardware: laptop with AMD Ryzen 7 6800H, NVIDIA GeForce RTX 3050 Laptop GPU (and integrated Radeon 680M), 16 GB RAM
+- Browser: Brave (Chromium 158), Windows 11
+- Resolution: 1920×951 canvas, device pixel ratio 1.0
+- Network: home broadband (the 62.5 MB scene downloaded in 9.0 s, about 58 Mbit/s)
 
-| Metric | Normal network | Fast 4G (throttled) |
-|---|---|---|
-| Download before first image | 62.5 MB | 62.5 MB |
-| Time to first image | | |
-| Time to interactive | | |
-| Average FPS while navigating | | |
-| Worst 30-frame FPS | | |
-| JS heap memory (peak) | | |
+| Metric | Result |
+|---|---|
+| Scene download | 62.5 MB |
+| Download time | 9.0 s |
+| Scene decode | 0.6 s |
+| Time to first image | 11.5 s |
+| Time to interactive | 11.5 s |
+| **Average FPS while navigating** | **47** (38 s of walking and looking around) |
+| Worst 30-frame FPS | 30.6 |
+| JS heap memory (current / peak) | 125 MB / 247 MB |
+| Splats rendered | 4,993,771 (full quality) |
+
+On the same laptop, browsers that run on the integrated Radeon GPU instead of the RTX 3050 reach about 10–20 FPS. That makes the dedicated GPU the deciding factor for 5M-splat scenes, which matches the expected hardware target for a digital twin. For weaker devices, the options tested in this prototype are listed in section 4.
 
 Notes:
 - *Time to first image* is measured from opening the page to the first rendered frame of the scene. *Time to interactive* is when the user can start walking.
@@ -81,4 +86,9 @@ Notes:
 
 - **Multiple spaces:** each space gets its own streamed scene and collision grid. The next space preloads as the user approaches a doorway, and spaces far away are unloaded.
 - **Streaming LOD:** built and tested in this prototype (`?lod`). Larger buildings use the same pipeline: only the chunks around the visitor load at full detail, so download size and GPU cost depend on the view, not on the size of the building.
-- **Splat reduction:** cropping and floater removal with `splat-transform` or SuperSplat would lower both file size and GPU cost for weaker devices.
+- **Options for weaker devices** (all built into this prototype; `?bench=0` compares them automatically on the visitor's machine):
+  - WebGPU renderer with GPU sorting (`?webgpu`, with automatic WebGL2 fallback)
+  - Lower render resolution (`?dpr=0.75`)
+  - Adaptively simplified 3M-splat scene: 40 MB, 40% fewer splats (`?scene=assets/scene-3m.sog`)
+  - Streamed LOD (`?lod`)
+  - A production version would pick between these automatically based on the measured frame rate.
