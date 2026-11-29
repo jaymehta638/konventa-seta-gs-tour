@@ -20,12 +20,11 @@ npm run preview    # serve the production build
 |---|---|
 | W A S D / arrow keys | Walk |
 | Mouse | Look around (pointer lock) |
-| Shift | Walk faster |
 | Aim + click, or click a marker | Open hotspot info |
 | Esc | Close panel / release mouse |
 | M | Performance panel (copy results as JSON) |
 
-URL options: `?debug` (fly mode `F`, walkable-area outline `C`, log position `P`), `?dpr=2` (render resolution cap, default 1.5), `?webgpu` (try WebGPU, falls back to WebGL2).
+URL options: `?debug` (fly mode `F`, walkable-area outline `C`, log position `P`), `?dpr=2` (render resolution cap, default 1.5), `?webgpu` (try WebGPU, falls back to WebGL2), `?quality=max` (turn off adaptive quality, render everything at full detail), `?scene=assets/scene.sog` (load a single SOG file instead of the streamed scene), `?edit` (collision editor).
 
 ## Project structure
 
@@ -36,8 +35,11 @@ src/controller.js       First-person controller: walking, gravity, collision aga
 src/hotspots.js         3D-anchored hotspot markers and aim-to-click
 src/metrics.js          Load timing, FPS while navigating, memory
 src/config.js           Scene-specific settings: spawn, speeds, hotspots
+src/governor.js         Adaptive quality: adjusts splat budget and resolution to keep FPS smooth
+src/editor.js           Collision editor (?edit)
+tools/build-lod.mjs     Builds the streamed level-of-detail scene from the PLY capture
 tools/gen-collision.mjs Generates the walkable collision grid from the PLY capture
-public/assets/          scene.sog, collision.json, hotspot images
+public/assets/          lod/ (streamed scene), collision.json, hotspot images
 ```
 
 ## How collision works
@@ -78,4 +80,12 @@ Once a grid has been edited by hand, the generator refuses to overwrite it unles
 ## Deploy
 
 `npm run build`, then upload `dist/` to any static host (Netlify, Vercel, GitHub Pages, S3/CloudFront).
-Make sure the host serves `.sog` as a binary file and enables gzip/brotli for `.js` and `.json`.
+Enable gzip/brotli for `.js` and `.json`, and caching for `assets/lod/` (see `netlify.toml`).
+
+## Rebuilding the streamed scene
+
+```bash
+node tools/build-lod.mjs <scene.ply> [gpuIndex]
+```
+
+This makes 4 levels of detail (100%, 50%, 20%, 8% of the splats) and writes them as streamed SOG chunks to `public/assets/lod/`.

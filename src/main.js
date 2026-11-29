@@ -3,6 +3,7 @@ import { CONFIG } from './config.js';
 import { FirstPersonController } from './controller.js';
 import { Hotspots } from './hotspots.js';
 import { Metrics } from './metrics.js';
+import { QualityGovernor } from './governor.js';
 
 const metrics = new Metrics();
 const params = new URLSearchParams(location.search);
@@ -44,6 +45,11 @@ app.setCanvasFillMode(pc.FILLMODE_FILL_WINDOW);
 app.setCanvasResolution(pc.RESOLUTION_AUTO);
 window.addEventListener('resize', () => app.resizeCanvas());
 app.start();
+
+// Adaptive quality (splat budget first, then resolution). ?quality=max turns it off.
+const maxDpr = Number(params.get('dpr')) || 1.5;
+const governor = new QualityGovernor(app, { maxDpr });
+if (params.get('quality') === 'max') { governor.enabled = false; governor.budget = 0; governor.dpr = Math.min(window.devicePixelRatio, maxDpr); governor.apply(); }
 
 const camera = new pc.Entity('camera');
 camera.addComponent('camera', {
@@ -105,39 +111,93 @@ function setProgress(fraction, text) {
     ui.status.textContent = text;
 }
 
+// ?scene=<url> loads a different scene file, e.g. ?scene=assets/scene.sog to compare against a single file.
+if (params.get('scene')) { CONFIG.sceneUrl = params.get('scene'); CONFIG.sceneFilename = CONFIG.sceneUrl.split('/').pop(); }
+const streamed = CONFIG.sceneUrl.endsWith('lod-meta.json');
+
 async function loadScene() {
-    const mb = (b) => (b / 1048576).toFixed(1);
-    const blob = await download(CONFIG.sceneUrl, (got, total) => {
-        const f = total ? got / total : 0;
-        setProgress(f * 0.9, total ? `Downloading scene… ${mb(got)} / ${mb(total)} MB` : `Downloading scene… ${mb(got)} MB`);
-    });
+    let asset;
+    if (streamed) {
+        // Streamed LOD scene: the engine downloads only the chunks needed for the current view,
+        // coarse levels first, so the first image appears long before the full scene is loaded.
+        metrics.mark('downloadStart');
+        const watch = watchStreaming(CONFIG.sceneUrl.replace(/[^/]+$/, ''));
+        asset = new pc.Asset('scene', 'gsplat', { url: CONFIG.sceneUrl });
+        app.assets.add(asset);
+        await loadAsset(asset);
+        metrics.mark('sceneDecoded');
+        addSplatEntity(asset);
+        // Wait until the chunks for the start view have arrived (no new chunk for a moment).
+        await watch.settled((f) => setProgress(0.1 + f * 0.85, 'Loading…'));
+        metrics.mark('downloadEnd');
+        metrics.set('downloadBytes', watch.bytes());
+        watch.keepCounting(metrics);
+    } else {
+        const blob = await download(CONFIG.sceneUrl, (got, total) => {
+            setProgress(total ? (got / total) * 0.9 : 0, 'Loading…');
+        });
+        setProgress(0.92, 'Loading…');
+        const blobUrl = URL.createObjectURL(blob);
+        asset = new pc.Asset('scene', 'gsplat', { url: blobUrl, filename: CONFIG.sceneFilename });
+        app.assets.add(asset);
+        await loadAsset(asset);
+        URL.revokeObjectURL(blobUrl);
+        metrics.mark('sceneDecoded');
+        addSplatEntity(asset);
+    }
 
-    setProgress(0.92, 'Preparing scene…');
-    const blobUrl = URL.createObjectURL(blob);
-    const asset = new pc.Asset('scene', 'gsplat', { url: blobUrl, filename: CONFIG.sceneFilename });
-    app.assets.add(asset);
-
-    await new Promise((resolve, reject) => {
-        asset.once('load', resolve);
-        asset.once('error', reject);
-        app.assets.load(asset);
-    });
-    URL.revokeObjectURL(blobUrl);
-    metrics.mark('sceneDecoded');
-
-    const splat = new pc.Entity('scene');
-    splat.addComponent('gsplat', { asset });
-    splat.setLocalEulerAngles(...CONFIG.sceneEuler);
-    app.root.addChild(splat);
-
-    const data = asset.resource?.gsplatData;
-    if (data?.numSplats) metrics.set('splatCount', data.numSplats);
+    const n = asset.resource?.numSplats ?? asset.resource?.gsplatData?.numSplats;
+    if (n) metrics.set('splatCount', n);
 
     // Wait for a couple of rendered frames so the splats have been sorted and drawn.
     await waitFrames(3);
     metrics.mark('firstImage');
-    setProgress(1, 'Ready');
+    setProgress(1, 'Loading…');
     metrics.set('resolution', `${canvas.width}×${canvas.height}`);
+}
+
+function loadAsset(asset) {
+    return new Promise((resolve, reject) => {
+        asset.once('load', resolve);
+        asset.once('error', reject);
+        app.assets.load(asset);
+    });
+}
+
+function addSplatEntity(asset) {
+    const splat = new pc.Entity('scene');
+    splat.addComponent('gsplat', { asset, ...CONFIG.lod });
+    splat.setLocalEulerAngles(...CONFIG.sceneEuler);
+    app.root.addChild(splat);
+}
+
+// Tracks the streamed chunk downloads (via Resource Timing) to drive the loading bar and metrics.
+function watchStreaming(prefix) {
+    const base = new URL(prefix, location.href).href;
+    let count = 0, bytes = 0, last = performance.now(), sink = null;
+    const obs = new PerformanceObserver((list) => {
+        for (const e of list.getEntries()) {
+            if (!e.name.startsWith(base)) continue;
+            count++;
+            bytes += e.transferSize || e.encodedBodySize || 0;
+            last = performance.now();
+            if (sink) sink.set('downloadBytes', bytes);
+        }
+    });
+    obs.observe({ type: 'resource', buffered: true });
+    return {
+        bytes: () => bytes,
+        keepCounting: (m) => { sink = m; },
+        settled: (onProgress) => new Promise((resolve) => {
+            const t0 = performance.now();
+            const iv = setInterval(() => {
+                const now = performance.now();
+                onProgress(Math.min(1, count / 40)); // the first view typically needs a few dozen chunks
+                const quiet = now - last > 400 && count > 2;
+                if (quiet || now - t0 > 60000) { clearInterval(iv); onProgress(1); resolve(); }
+            }, 100);
+        })
+    };
 }
 
 function waitFrames(n) {
@@ -281,6 +341,8 @@ app.on('update', (dt) => {
     controller.update(dt);
     hotspots.update();
     metrics.frame(dt, controller.enabled && controller.moving);
+    governor.update(dt);
+    metrics.set('quality', governor.state());
     if (editor) editor.update();
     else if (DEBUG) {
         if (showColliders) controller.drawDebug();
@@ -307,4 +369,4 @@ loadScene()
     });
 
 // Expose for debugging in the console.
-window.__app = { app, controller, metrics, CONFIG, editor };
+window.__app = { app, controller, metrics, CONFIG, editor, governor };

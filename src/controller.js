@@ -143,8 +143,8 @@ export class FirstPersonController {
         }
         if (mx || mz || my) this.moving = true;
 
-        const run = this.enabled && kb.isPressed(pc.KEY_SHIFT);
-        const speed = (run ? this.cfg.runSpeed : this.cfg.walkSpeed) * (this.fly ? 2 : 1);
+        // One walking speed. Shift only speeds up the debug/editor fly camera.
+        const speed = this.fly ? this.cfg.walkSpeed * (kb.isPressed(pc.KEY_SHIFT) ? 4 : 2) : this.cfg.walkSpeed;
 
         // Movement on the horizontal plane, relative to where the camera looks.
         const yawRad = this.yaw * pc.math.DEG_TO_RAD;

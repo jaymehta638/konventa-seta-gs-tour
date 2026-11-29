@@ -3,8 +3,12 @@
 // Use debug mode (?debug in the URL) to fly around, show colliders (C) and log positions (P).
 
 export const CONFIG = {
-    sceneUrl: 'assets/scene.sog',
-    sceneFilename: 'scene.sog',
+    // Streamed level-of-detail version of the capture (built with tools/build-lod.mjs).
+    // A single file also works: sceneUrl: 'assets/scene.sog', sceneFilename: 'scene.sog'.
+    sceneUrl: 'assets/lod/lod-meta.json',
+    sceneFilename: 'lod-meta.json',
+    // LOD falloff: full detail within lodBaseDistance metres, each further level at x lodMultiplier.
+    lod: { lodBaseDistance: 6, lodMultiplier: 2.5 },
     collisionUrl: 'assets/collision.json',
 
     // 3DGS captures usually come in upside down (COLMAP convention), so flip them.
@@ -15,8 +19,7 @@ export const CONFIG = {
     bodyHeight: 1.8,
     radius: 0.25,           // player collision radius
     stepHeight: 0.3,        // max ledge the player can step up
-    walkSpeed: 1.4,         // m/s, normal walking pace
-    runSpeed: 2.8,          // with Shift
+    walkSpeed: 2.8,         // m/s, one speed for W A S D (brisk pace, the scene is large)
     gravity: 9.81,
     mouseSensitivity: 0.12, // degrees per pixel
 

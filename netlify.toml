@@ -5,9 +5,8 @@
 [build.environment]
   NODE_VERSION = "20"
 
-# The scene file never changes between deploys of the same name, so let browsers cache it.
+# Streamed scene chunks: let browsers cache them, so revisits load instantly.
 [[headers]]
-  for = "/assets/scene.sog"
+  for = "/assets/lod/*"
   [headers.values]
-    Content-Type = "application/octet-stream"
     Cache-Control = "public, max-age=86400"

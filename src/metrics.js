@@ -49,7 +49,7 @@ export class Metrics {
             downloadSizeMB: this.info.downloadBytes ? +(this.info.downloadBytes / 1048576).toFixed(1) : null,
             splatCount: this.info.splatCount ?? null,
             downloadMs: ms('downloadEnd') !== null ? ms('downloadEnd') - ms('downloadStart') : null,
-            decodeMs: ms('sceneDecoded') !== null ? ms('sceneDecoded') - ms('downloadEnd') : null,
+            decodeMs: ms('sceneDecoded') !== null && ms('sceneDecoded') >= ms('downloadEnd') ? ms('sceneDecoded') - ms('downloadEnd') : null,
             timeToFirstImageMs: ms('firstImage'),
             timeToInteractiveMs: ms('interactive'),
             avgFpsWhileNavigating: this.navTime > 0 ? +(this.navFrames / this.navTime).toFixed(1) : null,
@@ -59,6 +59,7 @@ export class Metrics {
             peakJsHeapMB: this.peakHeap ? +this.peakHeap.toFixed(0) : 'n/a (Chrome only)',
             gpu: this.info.gpu ?? null,
             renderResolution: this.info.resolution ?? null,
+            adaptiveQuality: this.info.quality ?? null,
             devicePixelRatio: window.devicePixelRatio,
             network: conn ? `${conn.effectiveType ?? '?'}, ~${conn.downlink ?? '?'} Mbps (browser estimate)` : 'n/a',
             userAgent: navigator.userAgent
