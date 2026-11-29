@@ -9,7 +9,7 @@
 | Area | Choice |
 |---|---|
 | Rendering | PlayCanvas Engine 2.24 (WebGL2, optional WebGPU via `?webgpu`) |
-| Scene format | Streamed SOG with 4 levels of detail (`lod-meta.json`), built with `@playcanvas/splat-transform` |
+| Scene format | SOG (compressed Gaussian Splat format, WebP-based); optional streamed LOD built with `@playcanvas/splat-transform` |
 | Navigation and collision | Custom first-person controller, with a collision grid generated from the capture (`tools/gen-collision.mjs`) |
 | UI | HTML/CSS overlays (loading screen, hotspot markers, info panels) |
 | Build and hosting | Vite 6, Netlify |
@@ -22,26 +22,23 @@ There's no physics engine and no other runtime dependency.
 | | Size | Splats |
 |---|---|---|
 | Original PLY (`scene.ply`) | 1,124 MB | 4,993,771 (SH degree 3) |
-| Provided single SOG (`scene.sog`) | 62.5 MB, all downloaded before the first image | 4,993,771 |
-| **Delivered: streamed LOD** | **~5 MB downloaded for the first view** (113 MB in total, fetched on demand) | 4 levels: 5.0M / 2.5M / 1.0M / 0.4M |
+| **Delivered SOG (`scene.sog`)** | **62.5 MB (18× smaller)** | 4,993,771, full quality |
 
-The capture was converted into a streamed level-of-detail scene (`tools/build-lod.mjs`):
-- Three simplified levels were made with `splat-transform --decimate` (50%, 20% and 8% of the splats). Neighbouring splats are merged rather than deleted, so coarse levels still look solid.
-- All four levels are split into small spatial chunks (about 128k splats, 8 m across), in SOG format (quantized WebP textures with full spherical harmonics).
-- At runtime the engine picks, for each area, the level that matches its distance from the camera. Everything within 25 m is rendered at **full detail**. Coarser levels are used from 25 m, 75 m and 225 m away, where the difference isn't visible.
+SOG stores positions, colours and spherical harmonics as quantized WebP textures. The browser's native image decoder unpacks them, which is fast and doesn't block the page.
+
+A streamed level-of-detail version was also built and tested (`tools/build-lod.mjs`, open the tour with `?lod`). It has 4 levels (5.0M / 2.5M / 1.0M / 0.4M splats) in small chunks that load on demand, and needs only about 5 MB for the first view. It renders about 40% fewer splats. On slower connections and integrated GPUs, however, visitors could see coarse levels and missing chunks while streaming, so the full-quality single file is the default. For a larger multi-space twin, streaming would be the way forward (see section 4).
 
 ### Rendering performance
-- **Fewer splats, same image:** distance-based LOD renders about 2.7–3.3M splats at a time instead of all 5M, with no visible loss. This cuts GPU raster cost and CPU sorting by about 40%.
-- **Full resolution:** the scene always renders at the screen's own pixel density (capped at 2× for very high-DPI screens). `?quality=max` renders every splat.
-- The render resolution cap is 2× device pixel ratio. Splat cost scales with pixel count, so this avoids 4K-size framebuffers on high-DPI screens.
+- **Full resolution:** the scene always renders at the screen's own pixel density (capped at 2× for very high-DPI screens, where splat cost would explode for little visible gain).
 - Antialiasing is off, since splats are already soft.
+- Sorting runs on a worker thread, so the main thread stays free for input and rendering.
 
 ### Loading
-- **Progressive start:** the first image uses the coarser levels only (about 5 MB, compared with 62.5 MB for the single file). Full detail then streams in within a few seconds, while the visitor reads the start screen. Further chunks load in the background as the visitor moves.
-- Chunks are cached by the browser, so a second visit starts almost instantly.
+- The scene download starts from the HTML `<head>`, before the JavaScript bundle runs.
 - The collision grid is 20 KB gzipped and loads in parallel.
 - The JS bundle includes only the engine parts used (camera and splat rendering): **404 KB gzipped**, against 554 KB for the full engine.
 - Hotspot images load only when a panel opens.
+- The scene file is cached by the browser, so a second visit starts almost instantly.
 - The user can start walking as soon as the first frame has rendered.
 
 ### Runtime
@@ -68,7 +65,7 @@ Measured with the built-in performance panel (press **M** in the tour) on the pr
 
 | Metric | Normal network | Fast 4G (throttled) |
 |---|---|---|
-| Download before first image | ~5 MB | ~5 MB |
+| Download before first image | 62.5 MB | 62.5 MB |
 | Time to first image | | |
 | Time to interactive | | |
 | Average FPS while navigating | | |
@@ -83,5 +80,5 @@ Notes:
 ## 4. Scaling to larger digital twins
 
 - **Multiple spaces:** each space gets its own streamed scene and collision grid. The next space preloads as the user approaches a doorway, and spaces far away are unloaded.
-- **Streaming LOD:** already used in this prototype. Larger buildings use the same pipeline: only the chunks around the visitor load at full detail, so download size and GPU cost depend on the view, not on the size of the building.
+- **Streaming LOD:** built and tested in this prototype (`?lod`). Larger buildings use the same pipeline: only the chunks around the visitor load at full detail, so download size and GPU cost depend on the view, not on the size of the building.
 - **Splat reduction:** cropping and floater removal with `splat-transform` or SuperSplat would lower both file size and GPU cost for weaker devices.

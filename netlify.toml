@@ -5,7 +5,13 @@
 [build.environment]
   NODE_VERSION = "20"
 
-# Streamed scene chunks: let browsers cache them, so revisits load instantly.
+# Scene files: let browsers cache them, so revisits load instantly.
+[[headers]]
+  for = "/assets/scene.sog"
+  [headers.values]
+    Cache-Control = "public, max-age=86400"
+
+# Streamed scene chunks (?lod).
 [[headers]]
   for = "/assets/lod/*"
   [headers.values]

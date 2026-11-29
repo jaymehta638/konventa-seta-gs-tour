@@ -3,10 +3,11 @@
 // Use debug mode (?debug in the URL) to fly around, show colliders (C) and log positions (P).
 
 export const CONFIG = {
-    // Streamed level-of-detail version of the capture (built with tools/build-lod.mjs).
-    // A single file also works: sceneUrl: 'assets/scene.sog', sceneFilename: 'scene.sog'.
-    sceneUrl: 'assets/lod/lod-meta.json',
-    sceneFilename: 'lod-meta.json',
+    // The capture as one compressed file: every splat at full quality.
+    sceneUrl: 'assets/scene.sog',
+    sceneFilename: 'scene.sog',
+    // Experimental streamed level-of-detail version (tools/build-lod.mjs), used with ?lod.
+    lodSceneUrl: 'assets/lod/lod-meta.json',
     // LOD falloff: full detail within lodBaseDistance metres; the next levels start at
     // x lodMultiplier each (here 25 m, 75 m, 225 m), where the difference is not visible.
     lod: { lodBaseDistance: 25, lodMultiplier: 3 },

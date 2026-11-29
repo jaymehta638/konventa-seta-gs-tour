@@ -24,7 +24,7 @@ npm run preview    # serve the production build
 | Esc | Close panel / release mouse |
 | M | Performance panel (copy results as JSON) |
 
-URL options: `?debug` (fly mode `F`, walkable-area outline `C`, log position `P`), `?dpr=2` (render resolution cap, default 1.5), `?webgpu` (try WebGPU, falls back to WebGL2), `?quality=max` (turn off adaptive quality, render everything at full detail), `?scene=assets/scene.sog` (load a single SOG file instead of the streamed scene), `?edit` (collision editor).
+URL options: `?debug` (fly mode `F`, walkable-area outline `C`, log position `P`), `?dpr=2` (render resolution cap, default 2), `?webgpu` (try WebGPU, falls back to WebGL2), `?lod` (experimental streamed level-of-detail scene), `?edit` (collision editor).
 
 ## Project structure
 
@@ -39,7 +39,7 @@ src/governor.js         Quality settings: distance-based LOD, adaptive resolutio
 src/editor.js           Collision editor (?edit)
 tools/build-lod.mjs     Builds the streamed level-of-detail scene from the PLY capture
 tools/gen-collision.mjs Generates the walkable collision grid from the PLY capture
-public/assets/          lod/ (streamed scene), collision.json, hotspot images
+public/assets/          scene.sog, lod/ (optional streamed scene), collision.json, hotspot images
 ```
 
 ## How collision works
@@ -80,7 +80,7 @@ Once a grid has been edited by hand, the generator refuses to overwrite it unles
 ## Deploy
 
 `npm run build`, then upload `dist/` to any static host (Netlify, Vercel, GitHub Pages, S3/CloudFront).
-Enable gzip/brotli for `.js` and `.json`, and caching for `assets/lod/` (see `netlify.toml`).
+Enable gzip/brotli for `.js` and `.json`, and caching for `assets/scene.sog` and `assets/lod/` (see `netlify.toml`).
 
 ## Rebuilding the streamed scene
 

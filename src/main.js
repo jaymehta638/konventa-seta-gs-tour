@@ -113,6 +113,7 @@ function setProgress(fraction, text) {
 }
 
 // ?scene=<url> loads a different scene file, e.g. ?scene=assets/scene.sog to compare against a single file.
+if (params.has('lod')) { CONFIG.sceneUrl = CONFIG.lodSceneUrl; CONFIG.sceneFilename = 'lod-meta.json'; }
 if (params.get('scene')) { CONFIG.sceneUrl = params.get('scene'); CONFIG.sceneFilename = CONFIG.sceneUrl.split('/').pop(); }
 const streamed = CONFIG.sceneUrl.endsWith('lod-meta.json');
 

@@ -4,6 +4,14 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Konventa Sēta – Interactive Gaussian Splat Tour</title>
+    <script>
+        // Start downloading the scene before any JavaScript bundle runs (skipped for the streamed ?lod mode).
+        if (!/[?&](lod|scene)(=|&|$)/.test(location.search)) {
+            const l = document.createElement('link');
+            l.rel = 'preload'; l.as = 'fetch'; l.href = 'assets/scene.sog'; l.crossOrigin = 'anonymous';
+            document.head.appendChild(l);
+        }
+    </script>
     <link rel="stylesheet" href="./src/style.css">
 </head>
 <body>
