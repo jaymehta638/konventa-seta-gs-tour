@@ -1,6 +1,6 @@
 # Technical Report – Konventa Sēta Gaussian Splat Web Prototype
 
-**Live URL:** _[Netlify link]_
+**Live URL:** https://konventa-seta-gs-tour.netlify.app/
 **Source code:** https://github.com/jaymehta638/konventa-seta-gs-tour
 **Author:** Jay Mehta
 
