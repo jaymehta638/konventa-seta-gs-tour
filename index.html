@@ -7,9 +7,11 @@
     <script>
         // Start downloading the scene before any JavaScript bundle runs (skipped for the streamed ?lod mode).
         if (!/[?&](lod|scene)(=|&|$)/.test(location.search)) {
-            const l = document.createElement('link');
-            l.rel = 'preload'; l.as = 'fetch'; l.href = 'assets/scene.sog'; l.crossOrigin = 'anonymous';
-            document.head.appendChild(l);
+            for (let i = 1; i <= 3; i++) {
+                const l = document.createElement('link');
+                l.rel = 'preload'; l.as = 'fetch'; l.href = 'assets/scene/scene.sog.' + i; l.crossOrigin = 'anonymous';
+                document.head.appendChild(l);
+            }
         }
     </script>
     <link rel="stylesheet" href="./src/style.css">

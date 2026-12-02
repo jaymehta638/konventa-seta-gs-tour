@@ -1,0 +1,5 @@
+# Cloudflare Pages headers. Scene files: let browsers cache them, so revisits load instantly.
+/assets/scene/*
+  Cache-Control: public, max-age=86400
+/assets/lod/*
+  Cache-Control: public, max-age=86400

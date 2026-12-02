@@ -1,6 +1,6 @@
 # Technical Report – Konventa Sēta Gaussian Splat Tour
 
-**Live URL:** https://konventa-seta-gs-tour.netlify.app/
+**Live URL:** https://tour.jaymehtagames.com/
 **Source code:** https://github.com/jaymehta638/konventa-seta-gs-tour
 **Author:** Jay Mehta
 
@@ -10,7 +10,7 @@
 - **SOG** compressed splat format
 - **Custom first-person controller** with collision generated from the capture (no physics engine)
 - **HTML/CSS** for the loading screen, hotspots and info panels
-- **Vite** for the build, **Netlify** for hosting
+- **Vite** for the build, **Cloudflare Pages** for hosting
 
 ## Optimization
 
@@ -19,7 +19,7 @@
 | Original PLY | 1,124 MB | 4,993,771 |
 | Delivered SOG | **62.5 MB (18× smaller)** | 4,993,771 (full quality) |
 
-- The scene download starts as soon as the page opens, before the JavaScript runs.
+- The scene download starts as soon as the page opens, before the JavaScript runs. It comes as 3 parts of about 21 MB that download in parallel and are joined in the browser.
 - The JS bundle includes only the engine parts used: 404 KB gzipped.
 - Collision uses a 20 KB walkable-area map generated from the splats, so there are no extra models and no physics engine.
 - The scene renders at the screen's native resolution, without antialiasing (splats are already soft).

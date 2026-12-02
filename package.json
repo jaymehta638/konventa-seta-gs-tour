@@ -7,7 +7,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "deploy": "vite build && npx wrangler@3 pages deploy dist --project-name konventa-seta-tour --branch main"
   },
   "dependencies": {
     "playcanvas": "^2.24.3"

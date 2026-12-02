@@ -39,7 +39,7 @@ src/governor.js         Quality settings: distance-based LOD, adaptive resolutio
 src/editor.js           Collision editor (?edit)
 tools/build-lod.mjs     Builds the streamed level-of-detail scene from the PLY capture
 tools/gen-collision.mjs Generates the walkable collision grid from the PLY capture
-public/assets/          scene.sog, lod/ (optional streamed scene), collision.json, hotspot images
+public/assets/          scene/ (the scene in 3 parts), lod/ (optional streamed scene), collision.json, hotspot images
 ```
 
 ## How collision works
@@ -79,8 +79,13 @@ Once a grid has been edited by hand, the generator refuses to overwrite it unles
 
 ## Deploy
 
-`npm run build`, then upload `dist/` to any static host (Netlify, Vercel, GitHub Pages, S3/CloudFront).
-Enable gzip/brotli for `.js` and `.json`, and caching for `assets/scene.sog` and `assets/lod/` (see `netlify.toml`).
+Live at https://tour.jaymehtagames.com, hosted on Cloudflare Pages (project `konventa-seta-tour`).
+To publish a change, run `npm run deploy` (the first time on a computer, run `npx wrangler login` first).
+
+Any static host works: `npm run build`, then upload `dist/` (Netlify, Vercel, GitHub Pages, S3/CloudFront).
+The scene is stored as 3 parts under 25 MB, because some hosts (Cloudflare Pages) limit file size.
+After re-exporting the scene, split it again with `node tools/split-scene.mjs <scene.sog> public/assets/scene`.
+Enable gzip/brotli for `.js` and `.json`, and caching for `assets/scene/` and `assets/lod/` (see `public/_headers` and `netlify.toml`).
 
 ## Rebuilding the streamed scene
 

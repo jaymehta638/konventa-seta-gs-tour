@@ -7,8 +7,6 @@ export const VARIANTS = [
     { name: 'Original 5M splats, full resolution', q: '' },
     { name: 'Original 5M splats, 1.0x resolution', q: '&dpr=1' },
     { name: 'Original 5M splats, 0.75x resolution', q: '&dpr=0.75' },
-    { name: 'Simplified 3M splats, full resolution', q: '&scene=assets/scene-3m.sog' },
-    { name: 'Simplified 3M splats, 1.0x resolution', q: '&scene=assets/scene-3m.sog&dpr=1' },
     { name: 'Streamed LOD (never below 50%)', q: '&lod&lodmax=1' },
     { name: 'WebGPU renderer, 5M splats', q: '&webgpu' }
 ];

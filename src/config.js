@@ -3,9 +3,12 @@
 // Use debug mode (?debug in the URL) to fly around, show colliders (C) and log positions (P).
 
 export const CONFIG = {
-    // The capture as one compressed file: every splat at full quality.
+    // The capture as one compressed file: every splat at full quality (its name tells the engine the format).
     sceneUrl: 'assets/scene.sog',
     sceneFilename: 'scene.sog',
+    // The same file split into parts under 25 MB (tools/split-scene.mjs), downloaded in parallel and joined
+    // in the browser. Lets hosts with a per-file size limit (Cloudflare Pages) serve the full-quality scene.
+    sceneParts: ['assets/scene/scene.sog.1', 'assets/scene/scene.sog.2', 'assets/scene/scene.sog.3'],
     // Experimental streamed level-of-detail version (tools/build-lod.mjs), used with ?lod.
     lodSceneUrl: 'assets/lod/lod-meta.json',
     // LOD falloff: full detail within lodBaseDistance metres; the next levels start at

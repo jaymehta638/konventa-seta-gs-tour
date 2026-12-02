@@ -87,34 +87,42 @@ try {
 
 // ---------- Loading ----------
 // Download with fetch so we can show real byte progress, then hand the data to PlayCanvas.
-async function download(url, onProgress) {
+// A list of URLs is downloaded in parallel and joined in order (a scene split into parts).
+async function download(urls, onProgress) {
     metrics.mark('downloadStart');
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(`HTTP ${res.status} loading ${url}`);
-    const total = Number(res.headers.get('content-length')) || 0;
-    const reader = res.body.getReader();
-    const chunks = [];
-    let received = 0;
-    for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        chunks.push(value);
-        received += value.length;
-        onProgress(received, total);
-    }
+    const list = Array.isArray(urls) ? urls : [urls];
+    const got = list.map(() => 0);
+    const totals = list.map(() => 0);
+    const report = () => onProgress(sum(got), totals.every(Boolean) ? sum(totals) : 0);
+    const parts = await Promise.all(list.map(async (url, i) => {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`HTTP ${res.status} loading ${url}`);
+        totals[i] = Number(res.headers.get('content-length')) || 0;
+        const reader = res.body.getReader();
+        const chunks = [];
+        for (;;) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            chunks.push(value);
+            got[i] += value.length;
+            report();
+        }
+        return new Blob(chunks);
+    }));
     metrics.mark('downloadEnd');
-    metrics.set('downloadBytes', received);
-    return new Blob(chunks);
+    metrics.set('downloadBytes', sum(got));
+    return new Blob(parts);
 }
+const sum = (a) => a.reduce((x, y) => x + y, 0);
 
 function setProgress(fraction, text) {
     ui.bar.style.width = `${Math.round(fraction * 100)}%`;
     ui.status.textContent = text;
 }
 
-// ?scene=<url> loads a different scene file, e.g. ?scene=assets/scene.sog to compare against a single file.
+// ?scene=<url> loads a different scene file, e.g. ?scene=https://example.com/other.sog.
 if (params.has('lod')) { CONFIG.sceneUrl = CONFIG.lodSceneUrl; CONFIG.sceneFilename = 'lod-meta.json'; }
-if (params.get('scene')) { CONFIG.sceneUrl = params.get('scene'); CONFIG.sceneFilename = CONFIG.sceneUrl.split('/').pop(); }
+if (params.get('scene')) { CONFIG.sceneUrl = params.get('scene'); CONFIG.sceneFilename = CONFIG.sceneUrl.split('/').pop(); CONFIG.sceneParts = null; }
 const streamed = CONFIG.sceneUrl.endsWith('lod-meta.json');
 
 async function loadScene() {
@@ -139,7 +147,7 @@ async function loadScene() {
         watch.keepCounting(metrics);
         splat.gsplat.lodRangeMin = 0;
     } else {
-        const blob = await download(CONFIG.sceneUrl, (got, total) => {
+        const blob = await download(CONFIG.sceneParts || CONFIG.sceneUrl, (got, total) => {
             setProgress(total ? (got / total) * 0.9 : 0, 'Loading…');
         });
         setProgress(0.92, 'Loading…');

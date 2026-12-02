@@ -7,7 +7,7 @@
 
 # Scene files: let browsers cache them, so revisits load instantly.
 [[headers]]
-  for = "/assets/scene.sog"
+  for = "/assets/scene/*"
   [headers.values]
     Cache-Control = "public, max-age=86400"
 
