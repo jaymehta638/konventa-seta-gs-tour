@@ -4,11 +4,12 @@
 
 const KEY = 'gsBench';
 export const VARIANTS = [
-    { name: 'Original 5M splats, full resolution', q: '' },
-    { name: 'Original 5M splats, 1.0x resolution', q: '&dpr=1' },
-    { name: 'Original 5M splats, 0.75x resolution', q: '&dpr=0.75' },
-    { name: 'Streamed LOD (never below 50%)', q: '&lod&lodmax=1' },
-    { name: 'WebGPU renderer, 5M splats', q: '&webgpu' }
+    { name: 'Original 5M splats, full resolution', q: '&perf=0' },
+    { name: 'Original 5M splats, 1.0x resolution', q: '&perf=0&dpr=1' },
+    { name: 'Original 5M splats, 0.75x resolution', q: '&perf=0&dpr=0.75' },
+    { name: 'Streamed LOD (never below 50%)', q: '&perf=0&lod&lodmax=1' },
+    { name: 'Performance mode', q: '&perf=1' },
+    { name: 'WebGPU renderer, 5M splats', q: '&perf=0&webgpu' }
 ];
 
 // Camera path: a few spots in the courtyards, turning around at each.

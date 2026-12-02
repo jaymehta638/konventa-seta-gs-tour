@@ -5,8 +5,32 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Konventa Sēta – Interactive Gaussian Splat Tour</title>
     <script>
-        // Start downloading the scene before any JavaScript bundle runs (skipped for the streamed ?lod mode).
-        if (!/[?&](lod|scene)(=|&|$)/.test(location.search)) {
+        // Performance mode, for integrated graphics (Intel, AMD Radeon Graphics, phones) and software
+        // rendering: decided here, before anything downloads, because it uses a lighter streamed scene.
+        // Order: ?perf=1 / ?perf=0 in the URL, then the visitor's choice on the start screen, then auto-detect.
+        window.__perf = (function () {
+            var q = /[?&]perf=([01])/.exec(location.search);
+            if (q) return { on: q[1] === '1', source: 'url' };
+            try {
+                var saved = localStorage.getItem('gsPerf');
+                if (saved === '1' || saved === '0') return { on: saved === '1', source: 'choice' };
+            } catch (e) { /* storage blocked */ }
+            var gpu = '';
+            try {
+                var c = document.createElement('canvas');
+                var gl = c.getContext('webgl2', { powerPreference: 'high-performance' }) || c.getContext('webgl');
+                var ext = gl.getExtension('WEBGL_debug_renderer_info');
+                gpu = String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
+                var lose = gl.getExtension('WEBGL_lose_context');
+                if (lose) lose.loseContext();
+            } catch (e) { /* no WebGL: the app shows its own error */ }
+            var dedicated = /nvidia|geforce|rtx|gtx|quadro|radeon\s*(rx|pro)|arc\(tm\)\s*a\d|apple m\d/i.test(gpu);
+            var integrated = /intel|uhd|iris|radeon\(tm\) graphics|radeon graphics|vega \d+ graphics|swiftshader|llvmpipe|software|basic render|mali|adreno|powervr|apple gpu/i.test(gpu);
+            var mobile = /android|iphone|ipad/i.test(navigator.userAgent);
+            return { on: mobile || (integrated && !dedicated), source: 'auto', gpu: gpu };
+        })();
+        // Start downloading the scene before any JavaScript bundle runs (skipped for the streamed scene).
+        if (!window.__perf.on && !/[?&](lod|scene)(=|&|$)/.test(location.search)) {
             for (let i = 1; i <= 3; i++) {
                 const l = document.createElement('link');
                 l.rel = 'preload'; l.as = 'fetch'; l.href = 'assets/scene/scene.sog.' + i; l.crossOrigin = 'anonymous';
@@ -39,6 +63,10 @@
                 <li>Aim at a <span class="dot-sample"></span> and click for info</li>
                 <li><kbd>Esc</kbd> release the mouse</li>
             </ul>
+            <label class="perf-toggle">
+                <input type="checkbox" id="perf-toggle">
+                <span><b>Performance mode</b><span id="perf-note">For laptops without a graphics card. Slightly less detail, smoother movement.</span></span>
+            </label>
             <button id="start-btn">Start exploring</button>
         </div>
     </div>

@@ -24,7 +24,9 @@ npm run preview    # serve the production build
 | Esc | Close panel / release mouse |
 | M | Performance panel (copy results as JSON) |
 
-URL options: `?debug` (fly mode `F`, walkable-area outline `C`, log position `P`), `?dpr=2` (render resolution cap, default 2), `?webgpu` (try WebGPU, falls back to WebGL2), `?lod` (experimental streamed level-of-detail scene), `?edit` (collision editor).
+Performance mode: on computers with integrated graphics (Intel, AMD Radeon Graphics) and on phones it turns on automatically. It loads the streamed scene with half the detail nearby and lets the render resolution drop to 55% of the screen to stay smooth (about 3× faster on an AMD Radeon 680M). Visitors can switch it on or off on the start screen; the choice is remembered. Settings are in `CONFIG.perf` in `src/config.js`.
+
+URL options: `?perf=1` / `?perf=0` (force performance mode on/off), `?debug` (fly mode `F`, walkable-area outline `C`, log position `P`), `?dpr=2` (render resolution cap, default 2), `?webgpu` (try WebGPU, falls back to WebGL2), `?lod` (experimental streamed level-of-detail scene), `?edit` (collision editor).
 
 ## Project structure
 

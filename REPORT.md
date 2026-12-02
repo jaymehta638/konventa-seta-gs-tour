@@ -44,4 +44,4 @@ Measured on the live site with the built-in performance panel (press **M** in th
 
 - **Streaming:** a streamed level-of-detail version is included (`?lod`). It loads in about 1.4 s and renders fewer splats far away. Larger buildings would use this, loading only the area around the visitor.
 - **Multiple spaces:** each space gets its own scene and collision map, preloaded when the visitor approaches.
-- **Weaker devices:** `?bench=0` compares the built-in performance options on the visitor's machine.
+- **Weaker devices:** a performance mode turns on automatically for integrated graphics (Intel, AMD Radeon Graphics) and phones. It uses the streamed scene and adapts the render resolution. On an AMD Radeon 680M, rendering went from 16 to 47 frames per second at laptop-screen size. Visitors can switch it on the start screen.

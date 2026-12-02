@@ -7,6 +7,9 @@
 // Resolution: if the frame rate stays below the target, the render resolution is lowered in small
 // steps, but never below the screen's native resolution (1 CSS pixel = 1 rendered pixel), so the
 // image never gets visibly blurry. It's raised again when there's headroom.
+//
+// Performance mode (opts.perf) is the exception: resolution may drop below native, between
+// minScale and maxScale of the screen's pixel density, to keep integrated graphics smooth.
 
 import * as pc from 'playcanvas';
 
@@ -22,10 +25,17 @@ export class QualityGovernor {
             ...opts
         };
         this.budget = this.o.splatBudget;
-        this.maxDpr = Math.min(window.devicePixelRatio, this.o.maxDpr);
-        // Never render below the screen's own pixel density: only extra supersampling is adaptive.
-        this.minDpr = Math.min(this.maxDpr, Math.max(this.o.minDpr, window.devicePixelRatio));
-        this.dpr = this.maxDpr;
+        const native = window.devicePixelRatio;
+        if (this.o.perf) {
+            this.maxDpr = native * this.o.maxScale;
+            this.minDpr = native * this.o.minScale;
+            this.dpr = +(native * this.o.startScale).toFixed(2);
+        } else {
+            this.maxDpr = Math.min(native, this.o.maxDpr);
+            // Never render below the screen's own pixel density: only extra supersampling is adaptive.
+            this.minDpr = Math.min(this.maxDpr, Math.max(this.o.minDpr, native));
+            this.dpr = this.maxDpr;
+        }
         this.enabled = true;
         this._frames = 0;
         this._time = 0;
@@ -65,6 +75,6 @@ export class QualityGovernor {
     }
 
     state() {
-        return { splatBudgetCap: Math.round(this.budget), renderScale: this.dpr };
+        return { performanceMode: !!this.o.perf, splatBudgetCap: Math.round(this.budget), renderScale: this.dpr };
     }
 }

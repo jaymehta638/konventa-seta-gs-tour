@@ -7,6 +7,8 @@ import { QualityGovernor } from './governor.js';
 
 const metrics = new Metrics();
 const params = new URLSearchParams(location.search);
+// Performance mode is decided in index.html before anything downloads.
+const PERF = !!window.__perf?.on && !params.get('scene');
 const EDIT = params.has('edit');          // collision editor (see src/editor.js)
 const DEBUG = params.has('debug') || EDIT;
 
@@ -14,6 +16,7 @@ const $ = (id) => document.getElementById(id);
 const ui = {
     loading: $('loading'), bar: $('progress-bar'), status: $('loading-status'),
     start: $('start'), startBtn: $('start-btn'), paused: $('paused'),
+    perfToggle: $('perf-toggle'), perfNote: $('perf-note'),
     crosshair: $('crosshair'), help: $('help'),
     panel: $('panel'), panelImg: $('panel-img'), panelTitle: $('panel-title'), panelText: $('panel-text'), panelClose: $('panel-close'),
     metrics: $('metrics'), metricsBody: $('metrics-body'), metricsCopy: $('metrics-copy'),
@@ -49,7 +52,9 @@ app.start();
 // Quality: distance-based LOD (full detail nearby) and gentle adaptive resolution.
 // ?quality=max renders every splat at full detail at full resolution.
 const maxDpr = Number(params.get('dpr')) || 2;
-const governor = new QualityGovernor(app, { maxDpr });
+const governor = new QualityGovernor(app, PERF
+    ? { perf: true, ...CONFIG.perf }
+    : { maxDpr });
 if (params.get('quality') === 'max') { governor.enabled = false; app.scene.gsplat.splatBudgetMode = pc.GSPLAT_BUDGET_TARGET; governor.budget = 0; governor.apply(); }
 
 const camera = new pc.Entity('camera');
@@ -121,7 +126,8 @@ function setProgress(fraction, text) {
 }
 
 // ?scene=<url> loads a different scene file, e.g. ?scene=https://example.com/other.sog.
-if (params.has('lod')) { CONFIG.sceneUrl = CONFIG.lodSceneUrl; CONFIG.sceneFilename = 'lod-meta.json'; }
+if (PERF) CONFIG.lod = CONFIG.perf.lod;
+if (params.has('lod') || PERF) { CONFIG.sceneUrl = CONFIG.lodSceneUrl; CONFIG.sceneFilename = 'lod-meta.json'; }
 if (params.get('scene')) { CONFIG.sceneUrl = params.get('scene'); CONFIG.sceneFilename = CONFIG.sceneUrl.split('/').pop(); CONFIG.sceneParts = null; }
 const streamed = CONFIG.sceneUrl.endsWith('lod-meta.json');
 
@@ -145,7 +151,7 @@ async function loadScene() {
         metrics.set('downloadBytes', watch.bytes());
         metrics.set('firstViewMB', +(watch.bytes() / 1048576).toFixed(1));
         watch.keepCounting(metrics);
-        splat.gsplat.lodRangeMin = 0;
+        splat.gsplat.lodRangeMin = PERF ? CONFIG.perf.lodRangeMin : 0;
     } else {
         const blob = await download(CONFIG.sceneParts || CONFIG.sceneUrl, (got, total) => {
             setProgress(total ? (got / total) * 0.9 : 0, 'Loading…');
@@ -261,6 +267,33 @@ canvas.addEventListener('click', () => {
 });
 ui.paused.addEventListener('click', () => requestLock());
 
+// Performance mode switch on the start screen. The scene differs between modes, so the page
+// reloads (the files are cached, so this is quick). The choice is remembered on this browser.
+ui.perfToggle.checked = PERF;
+if (PERF && window.__perf?.source === 'auto') ui.perfNote.textContent = 'Turned on for your graphics. Untick for full detail.';
+ui.perfToggle.addEventListener('change', () => {
+    try { localStorage.setItem('gsPerf', ui.perfToggle.checked ? '1' : '0'); } catch { /* storage blocked */ }
+    const url = new URL(location.href);
+    url.searchParams.delete('perf');
+    location.replace(url);
+});
+// In full mode, if the frame rate behind the start screen is low, suggest performance mode.
+function suggestPerfIfSlow() {
+    if (PERF || EDIT || params.has('bench')) return;
+    let frames = 0, time = 0;
+    const onUpdate = (dt) => {
+        if (document.hidden || dt > 0.5) return;
+        frames++; time += dt;
+        if (time < 3) return;
+        app.off('update', onUpdate);
+        if (frames / time < 25 && !started) {
+            ui.perfNote.textContent = 'Running slowly on this computer? Turn this on for smoother movement.';
+            ui.perfNote.classList.add('warn');
+        }
+    };
+    app.on('update', onUpdate);
+}
+
 ui.startBtn.addEventListener('click', () => {
     started = true;
     ui.start.hidden = true;
@@ -374,7 +407,7 @@ loadScene()
         ui.loading.classList.add('done');
         setTimeout(() => (ui.loading.hidden = true), 400);
         if (EDIT) started = true; // hotspot markers stay hidden so they don't catch paint clicks
-        else ui.start.hidden = false;
+        else { ui.start.hidden = false; suggestPerfIfSlow(); }
         metrics.mark('interactive');
         refreshState();
         if (params.has('bench')) {

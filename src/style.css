@@ -51,6 +51,14 @@ kbd {
 }
 .mouse { color: var(--text); font-weight: 600; margin-right: 4px; }
 .dot-sample { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); vertical-align: middle; }
+.perf-toggle {
+    display: flex; gap: 10px; align-items: flex-start; margin: -8px 0 20px; cursor: pointer;
+    font-size: 14px; color: var(--text);
+}
+.perf-toggle input { margin: 3px 0 0; accent-color: var(--accent); width: 16px; height: 16px; flex: none; cursor: pointer; }
+.perf-toggle b { font-weight: 600; }
+#perf-note { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
+#perf-note.warn { color: var(--accent); }
 #start-btn {
     width: 100%; padding: 12px; border: 0; border-radius: 10px; cursor: pointer;
     background: var(--accent); color: #1a1408; font-size: 16px; font-weight: 600;

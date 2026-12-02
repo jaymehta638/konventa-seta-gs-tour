@@ -18,6 +18,20 @@ export const CONFIG = {
     firstViewLod: 2,
     collisionUrl: 'assets/collision.json',
 
+    // Performance mode (integrated graphics, phones; see index.html): the streamed scene, never the
+    // full-detail level (half the splats nearby, fewer far away), and a render resolution that adapts
+    // between 55% and 100% of the screen to hold a smooth frame rate.
+    perf: {
+        lod: { lodBaseDistance: 12, lodMultiplier: 2.5 },
+        lodRangeMin: 1,
+        splatBudget: 1_500_000,
+        startScale: 0.8,
+        minScale: 0.55,
+        maxScale: 1,
+        targetFps: 40,
+        headroomFps: 55
+    },
+
     // 3DGS captures usually come in upside down (COLMAP convention), so flip them.
     sceneEuler: [0, 0, 180],
 
