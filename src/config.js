@@ -44,8 +44,8 @@ export const CONFIG = {
     gravity: 9.81,
     mouseSensitivity: 0.12, // degrees per pixel
 
-    // Start in the inner courtyard, facing the planter tree and the passage.
-    spawn: { position: [-4.5, 0, -3.5], yaw: 120, pitch: 0 },
+    // Start in the lane facing the pink houses, with St. Peter's Church spire behind them.
+    spawn: { position: [15, 0, -24.2], yaw: 208, pitch: 5 },
 
     // Walkable surfaces. The player stands on the highest top surface beneath them.
     // Anywhere with no floor underneath is not walkable (keeps users inside accessible areas).
@@ -61,16 +61,16 @@ export const CONFIG = {
     hotspots: [
         {
             id: 'courtyard',
-            // Above the planter tree in the middle of the inner courtyard.
-            position: [-9.6, 2.0, -4.2],
+            // On the pink wall between the barred window and the drainpipe, beside the wooden door.
+            position: [27, 3.05, -9.48],
             title: 'A Courtyard Through History',
             image: 'assets/hotspot2.png',
             text: 'Step into the history of Old Riga. Konventa Sēta is a unique architectural complex with roots dating back to the 13th century. Its historic buildings, charming passageways and intimate courtyard preserve the atmosphere of medieval Riga.'
         },
         {
             id: 'centuries',
-            // Beside the historic white double door.
-            position: [0, 2.2, -2.5],
+            // On the white facade between the archway and the white door.
+            position: [8.7, 2.95, -26.06],
             title: 'A Place Through the Centuries',
             image: 'assets/hotspot1.png',
             text: 'Konventa Sēta has witnessed centuries of Riga’s history. Originally home to the Livonian Brothers of the Sword in the 13th century, the complex later became the Convent of the Holy Spirit, which provided shelter for those in need. Over time, it evolved into a distinctive ensemble of historic buildings, courtyards and narrow passages, preserving a unique part of Riga’s medieval urban heritage.'
